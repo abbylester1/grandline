@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { PrivyProvider, useIdentityToken, usePrivy } from "@privy-io/react-auth";
 
+// One interface for both providers so pages never care which login is active.
 export type Auth = {
   ready: boolean; authenticated: boolean; label: string | null; mode: "privy" | "dev";
   login: (devName?: string) => void; logout: () => void; headers: () => Promise<Record<string, string>>;
