@@ -15,6 +15,8 @@ class AgentOutputError(Exception):
 
 
 def call_validated(llm: LLMClient, role: str, instructions: str, payload: dict, model: type[T], retries: int = 2) -> T:
+    # Retry on malformed output (bad JSON, wrong types, missing keys). Exhausting retries raises, and every caller
+    # treats that as a reason to hold or reject: an unreadable LLM answer must never turn into a trade.
     last: Exception | None = None
     for _ in range(retries + 1):
         try:
