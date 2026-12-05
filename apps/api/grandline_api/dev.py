@@ -12,7 +12,7 @@ from grandline.mocks import MockLLM
 from grandline_ens.reader import FakeEns
 
 from .auth import AuthError, Identity
-from .engine import MockEngineFactory
+from .engine import MockEngineFactory, engine_factory_from_env
 from .main import create_app, utcnow
 from .store import store_from_env
 
@@ -59,6 +59,8 @@ class DemoLLM(MockLLM):
 class DemoFactory(MockEngineFactory):
     def build(self, rules, crew_ids, starting, clock):
         eng = super().build(rules, crew_ids, starting, clock)
+        if self.llm:  # GRANDLINE_LLM=claude: keep the real agents
+            return eng
         for cid, style in zip(crew_ids, ("trend", "contrarian")):
             eng.crews[cid].runner.deps.llm = DemoLLM(style, clock)
         return eng
@@ -70,7 +72,9 @@ def create_dev_app():
     ens = FakeEns()
     for name in ("alice", "bob"):
         ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
-    return create_app(DevVerifier(), store_from_env(), DemoFactory(seed=11), ens,
+    env = engine_factory_from_env()  # demo auth, but real market/executor when GRANDLINE_MARKET/EXECUTION are set
+    factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor)
+    return create_app(DevVerifier(), store_from_env(), factory, ens,
                       cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
                       round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
 
