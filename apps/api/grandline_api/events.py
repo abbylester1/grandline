@@ -9,15 +9,21 @@ Evidence classes (spec §1): offchain_agent, application, onchain.
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import datetime
 
 _URL = re.compile(r"\w+://\S+")
 
 
-def redact(s: str | None) -> str | None:
-    """Public feed text: RPC URLs can carry API keys, so drop any URL from error strings."""
-    return _URL.sub("<url>", s)[:300] if s else s
+def redact(s):
+    """Public feed text: RPC URLs can carry API keys. Strip the configured RPC URL exactly, then anything URL-shaped."""
+    if not isinstance(s, str) or not s:
+        return s
+    rpc = os.environ.get("GRANDLINE_RPC_URL")
+    if rpc:
+        s = s.replace(rpc, "<url>")
+    return _URL.sub("<url>", s)[:300]
 
 # raw engine event -> (normalized type, evidence class)
 KIND = {
@@ -37,6 +43,10 @@ def action_id(battle_id: int, crew_id: str, rnd: int) -> str:
 
 
 def _summary(t: str, e: dict) -> str:
+    return redact(_raw_summary(t, e))
+
+
+def _raw_summary(t: str, e: dict) -> str:
     if t == "signal_detected":
         return f"{e.get('signal')} {e.get('token')}" + (f": {e['reasoning']}" if e.get("reasoning") else "")
     if t == "no_trade":
@@ -66,7 +76,7 @@ def normalize_round(battle_id: int, crew_id: str, rnd: int, raw: list[dict], sna
         k = e["type"]
         if k in KIND:
             t, cls = KIND[k]
-            payload = {x: redact(v) if x == "error" else v for x, v in e.items() if x not in ("round", "crew_id", "type")}
+            payload = {x: redact(v) for x, v in e.items() if x not in ("round", "crew_id", "type")}
             ev = {**base, "event_id": f"{aid}-{t}", "type": t, "evidence_class": cls, "summary": _summary(t, e),
                   "payload": payload}
             if k == "PROPOSAL":

@@ -76,3 +76,12 @@ def test_error_text_drops_urls():
                             {"type": "EXECUTION_FAILED", "error": err}], None, 84532, None,
                             datetime.now(timezone.utc))
     assert ev and all("SECRETKEY" not in str(e) for e in ev)
+
+
+def test_configured_rpc_and_reason_redacted(monkeypatch):
+    from datetime import datetime, timezone
+    from grandline_api.events import normalize_round
+    monkeypatch.setenv("GRANDLINE_RPC_URL", "wss:/odd.host/KEY123")
+    ev, _ = normalize_round(1, "crewcrewcrew", 3, [{"type": "HALTED", "reason": "rpc wss:/odd.host/KEY123 down"}],
+                            None, 84532, None, datetime.now(timezone.utc))
+    assert "KEY123" not in str(ev)

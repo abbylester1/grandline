@@ -25,7 +25,7 @@ from .store import MemoryStore, Store
 
 ROLES = ("navigator", "trader", "riskmaster")
 # Action feed format version; bumping it rebuilds every battle's feed from engine state on its next save.
-FEED = "v3"
+FEED = "v4"
 LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed request cannot hold a battle forever
 
 
