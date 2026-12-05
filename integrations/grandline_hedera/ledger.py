@@ -6,6 +6,7 @@ from typing import Literal
 
 from .types import hashscan_url
 
+# REVENUE: an agent was paid. COST: an agent paid someone. Amounts are tinybars (1 HBAR = 100,000,000).
 Direction = Literal["REVENUE", "COST"]
 
 
@@ -58,6 +59,7 @@ class Ledger:
     def net(self) -> int:
         return self.revenue - self.cost
 
+    # Used to stop the same payment being booked twice, for example when a poll is retried.
     def has(self, tx_id: str) -> bool:
         return any(e.tx_id == tx_id for e in self.entries)
 
