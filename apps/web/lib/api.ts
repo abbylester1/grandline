@@ -1,0 +1,43 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const EXPLORER_TX = process.env.NEXT_PUBLIC_EXPLORER_TX_URL ?? "https://sepolia.basescan.org/tx/";
+export const UNIT = 10n ** 18n;
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function api<T>(path: string, opts: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? (opts.body ? "POST" : "GET"),
+    headers: { "Content-Type": "application/json", ...(opts.headers ?? {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    cache: "no-store",
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : `HTTP ${res.status}`);
+  return data as T;
+}
+
+// ---- types mirroring the API ----
+export type Captain = { id: number; display_name: string | null; ens_name: string | null; wallet_address: string | null };
+export type CrewDetail = { id: string; name: string; emblem: string | null; captain: Captain };
+export type BattleStatus = "CREATED" | "CREWS_REGISTERED" | "ACTIVE" | "SETTLING" | "COMPLETED";
+export type BattleSummary = { id: number; status: BattleStatus; creator_id: number; winner: string | null; crew_details: CrewDetail[]; starting_capital: string; duration_seconds: number };
+export type Battle = BattleSummary & {
+  mode: "mock" | "onchain"; round: number; server_time: string; chain_id: number; pool_id: string; start_time: string | null; end_time: string | null;
+  rules: { max_trade_usdc: number; max_slippage_bps: number; max_drawdown_bps: number; max_daily_loss_bps: number; duration_seconds: number; allowed_tokens: string[] };
+};
+export type Snapshot = { round: number; timestamp: string; nav: number; net_return_pct: number; drawdown_bps?: number };
+export type Portfolio = { crew_id: string; nav: number; start_nav?: number; net_return_pct: number; balances?: Record<string, string>; halted?: boolean; snapshots: Snapshot[] };
+export type Trade = { tx_hash: string; round: number; token_in: string; token_out: string; amount_in: string; amount_out: string; gas_cost: string; status: string };
+export type Proposal = { round: number; signal: { signal: string; confidence: number; reasoning: string } | null; proposal: { token_in: string; token_out: string; amount_in: string; minimum_amount_out: string; slippage_bps: number } | null; decision: { decision: string; reason: string | null } | null; rejection_reason: string | null };
+export type AgentStatus = { role: "navigator" | "trader" | "riskmaster"; status: string; last_event: { type: string; [k: string]: unknown } | null; hedera_account_id: string | null };
+export type CrewResult = { crew_id: string; start_nav: number; final_nav: number; net_return_pct: number; max_drawdown_bps: number; trades: number; win_rate: number | null; rejected: number; risk_violations: number; gas_and_fees_paid: number };
+export type Leaderboard = { status: BattleStatus; winner: string | null; ranking: { crew_id: string; nav: number | null; net_return_pct: number | null; max_drawdown_bps: number }[]; result: { winner: string | null; valuation_time: string; valuation_prices: Record<string, number>; crews: Record<string, CrewResult> } | null };
+export type Me = { id: number; wallet_address: string | null; ens_name: string | null; display_name: string | null; crews: { id: string; name: string; emblem: string | null }[] };
+
+export const fmtUsd = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
+export const fmtPct = (n: number | null | undefined) => (n == null ? "-" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
+export const fmtUnits = (s: string | undefined, dp = 2) => (s == null ? "-" : (Number(BigInt(s) * 10_000n / UNIT) / 10_000).toLocaleString("en-US", { maximumFractionDigits: dp }));
+export const short = (s: string | null | undefined, n = 6) => (s ? (s.length > 2 * n + 2 ? `${s.slice(0, n + 2)}…${s.slice(-4)}` : s) : "-");
