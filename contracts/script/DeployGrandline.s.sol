@@ -27,8 +27,11 @@ contract DeployGrandline is Script {
 
         bytes memory args = abi.encode(IPoolManager(pm), bm);
         (address expected, bytes32 salt) = HookMiner.find(CREATE2_DEPLOYER, flags, type(GrandlineBattleHook).creationCode, args);
-        GrandlineBattleHook hook = new GrandlineBattleHook{salt: salt}(IPoolManager(pm), bm);
-        require(address(hook) == expected, "hook address mismatch");
+        // Call the CREATE2 factory directly: with a keystore sender, forge 1.8 runs `new X{salt}` from the EOA,
+        // which lands the hook at an address without the mined flag bits.
+        (bool ok,) = CREATE2_DEPLOYER.call(abi.encodePacked(salt, type(GrandlineBattleHook).creationCode, args));
+        require(ok && expected.code.length > 0, "hook deploy failed");
+        GrandlineBattleHook hook = GrandlineBattleHook(expected);
         vm.stopBroadcast();
 
         console.log(string.concat("BATTLE_MANAGER=", vm.toString(address(bm))));
