@@ -47,6 +47,7 @@ export default function Arena() {
   const [auto, setAuto] = useState(false);
   const busy = useRef(false);
 
+  // Round control is creator-only on the server too; hiding the buttons here is only a convenience.
   const isCreator = !!(b && me.data && me.data.id === b.creator_id);
   async function act(path: string) {
     if (busy.current) return;
