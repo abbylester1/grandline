@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Side } from "@/components/Brand";
 import { ArenaHighlights } from "@/components/ArenaHighlights";
 import { MangaStory } from "@/components/MangaStory";
+import { BuiltOn } from "@/components/Partners";
 
 // The trade path, in the order the arena shows it. Each step says what kind of evidence it produces.
 const FLOW = [
@@ -86,11 +87,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-12 text-sm md:grid-cols-3" aria-label="Built on">
-        <div><b className="headline text-2xl">Uniswap v4</b><p className="mt-1 text-slate">A custom hook gates every swap by battle state, executor identity, pool, size and direction.</p></div>
-        <div><b className="headline text-2xl">Hedera</b><p className="mt-1 text-slate">Agents pay for insight and are paid for service; every settlement links to HashScan.</p></div>
-        <div><b className="headline text-2xl">ENS</b><p className="mt-1 text-slate">Captains and agents resolve to names with verifiable records.</p></div>
-      </section>
+      <BuiltOn />
     </div>
   );
 }

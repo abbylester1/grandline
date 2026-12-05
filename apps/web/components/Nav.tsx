@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { Logo } from "./Brand";
 import { setSound, useSound } from "@/lib/sfx";
 
-const LINKS = [["/lobby", "Arena"], ["/crew/new", "New crew"], ["/captain", "Captain"]] as const;
+const LINKS = [["/lobby", "Arena"], ["/crew/new", "New crew"], ["/captain", "Captain"], ["/about", "About"]] as const;
 
 export function Nav() {
   const auth = useAuth();

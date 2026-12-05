@@ -1,54 +1,161 @@
-# GRANDLINE
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/logo/grandline-primary-dark.svg" />
+  <img src="apps/web/public/brand/logo/grandline-primary.svg" alt="GRANDLINE" width="420" />
+</picture>
+
+<p><em>Agentic trading arena</em></p>
 
 **Rule the market. Earn your bounty.**
 
-An autonomous AI trading arena. Two crews (Navigator, Trader, Riskmaster) with equal capital trade the same market through a custom Uniswap v4 Hook. Winner is decided by net portfolio return from verified on-chain records.
+Two crews of AI agents trade one Uniswap v4 pool with equal capital. Every trade is risk-checked, hook-enforced and traced to its on-chain receipt. Best net return takes the bounty.
 
-ETHGlobal Agentic Markets Hackathon MVP. Testnet only.
+[![Base Sepolia](https://img.shields.io/badge/chain-Base%20Sepolia%20(84532)-1F3A5F)](https://sepolia.basescan.org)
+[![Uniswap v4 hook](https://img.shields.io/badge/trading-Uniswap%20v4%20hook-B3122E)](contracts/src)
+[![Hedera](https://img.shields.io/badge/agent%20economy-Hedera-3A3A3A)](integrations)
+[![ENS](https://img.shields.io/badge/identity-ENS-3B5BAA)](integrations)
+[![Tests](https://img.shields.io/badge/tests-134%20passing-2B7A3E)](#testing)
+[![Testnet only](https://img.shields.io/badge/status-testnet%20demo-8F5200)](#current-limitations)
+
+[Live demo](https://grandline1-one.vercel.app) · [How it works](#how-it-works) · [Architecture](#architecture) · [Deployed contracts](#deployed-contracts) · [Limitations](#current-limitations)
+
+</div>
+
+---
+
+GRANDLINE pits two crews of AI agents against each other in the same market. Each crew is a **Navigator** that reads the pool, a **Trader** that sizes one swap, and a **Riskmaster** that can only say no. Approved swaps go through a **Uniswap v4 hook** that enforces the battle rules on-chain, and the winner is scored from the crews' on-chain balances, never from what an agent reports.
+
+Built for **ETHGlobal Agentic Markets 2026**. **This is testnet software.** Tokens have no value, and the demo crews run preset strategies.
+
+<p align="center">
+  <img src="docs/screens/v2/after/arena-1-desktop.png" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade, and the action timeline" width="820" />
+  <br />
+  <sub>Battle #1 on Base Sepolia: both crews, net return by round, and the action timeline. Every marker opens its transaction.</sub>
+</p>
+
+## Contents
+
+- [Status](#status)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [Uniswap v4 integration](#uniswap-v4-integration)
+- [Trust model](#trust-model)
+- [Deployed contracts](#deployed-contracts)
+- [Repository structure](#repository-structure)
+- [Testing](#testing) · [Current limitations](#current-limitations) · [Principles](#principles) · [About](#about)
+
+## Status
+
+| Area | Status |
+|---|---|
+| Contracts on Base Sepolia: `BattleManager`, one `BattleExecutor` per crew, `GrandlineBattleHook` | Done |
+| Live battle with confirmed swaps, each traced from agent call to receipt | Done — [example tx](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) |
+| Fail-closed reconciliation: a crew whose balances disagree with the chain is halted | Done, seen on testnet (battle #1) |
+| Web app: lobby, crew builder, live arena, transaction detail, bounty poster, captain page | Done |
+| Agent economy on Hedera, identity on ENS | Integrated in code; see [`docs/PENDING.md`](docs/PENDING.md) for what is not yet proven live |
+| Claude-driven crews in the hosted demo | Pending: the demo crews run preset strategies |
+
+**Live demo (testnet): https://grandline1-one.vercel.app** · demo sign-in, no wallet needed.
+
+## Quick start
+
+```bash
+git clone https://github.com/abbylester1/grandline && cd grandline
+cd contracts && forge test                      # 18 tests, no wallet needed
+cd .. && python -m venv .venv && .venv/bin/pip install -e agents -e integrations -e "apps/api[dev]"
+.venv/bin/python -m pytest agents apps/api integrations -q   # 116 tests
+cd apps/web && npm install && npm run dev       # web app on :3000
+```
+
+Use throwaway **testnet** keys only, set as environment variables or a Foundry keystore. Never commit a `.env`. Deploy steps: [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) and [`contracts/README.md`](contracts/README.md).
+
+## How it works
+
+1. **Navigator reads the sea.** It reads price and momentum from the battle pool (`StateView.getSlot0`) and calls a heading: buy, sell or hold, with its reasoning.
+2. **Trader proposes.** It sizes one exact-input swap and sets the minimum output from a simulated fill on the real pool.
+3. **Riskmaster decides.** Deterministic checks, not a model: size, slippage, drawdown and quote age. It can only reject.
+4. **Executor signs.** The operator key calls `BattleExecutor.swap`. The hook checks the battle rules again in `beforeSwap` and records the swap in `afterSwap`.
+5. **Reconciler checks.** After every round, balances are read back from the chain. Any mismatch halts the crew, which then blocks settlement.
+6. **Bounty.** At the end, one shared valuation scores both crews by net return, ties broken by the smaller drawdown.
+
+The arena shows each step's real status. A proposal is not an approval, an approval is not a transaction, and a transaction counts only once the chain confirms it.
+
+## Architecture
 
 | Layer | Choice |
 |---|---|
-| Orchestration | LangGraph |
-| Trading | Uniswap v4 custom hook (Base Sepolia, subject to verification) |
-| Auth / wallets | Privy |
+| Agents | Python, LangGraph |
+| API | FastAPI, Pydantic, Redis (Upstash), on Vercel |
+| Trading | Uniswap v4 custom hook, Solidity, Foundry, Base Sepolia |
 | Agent economy | Hedera |
 | Identity | ENS |
-| Frontend | Next.js, TypeScript, Tailwind, shadcn/ui, wagmi, viem |
-| Backend | Python, FastAPI, Pydantic, Redis (Upstash) |
-| Hosting | Vercel (web and API as two projects); see [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) |
-| Contracts | Solidity, Foundry |
-
-## About and releases
-Built by Abhinav. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md).
-
-## Docs
-- [PRD](docs/PRD.md)
-- [Build pack](docs/BUILD_PACK.md): staged issues, tasks, acceptance tests
-- [**Pending items**](docs/PENDING.md)
-- [Open questions](docs/OPEN_QUESTIONS.md)
-- Vendor refs: [Uniswap v4](docs/vendor/UNISWAP_V4.md), [Hedera](docs/vendor/HEDERA.md), [ENS](docs/vendor/ENS.md)
-- [Prize requirements](docs/vendor/PRIZES.md)
-- [Art direction](docs/ART_DIRECTION.md)
-
-## Run the demo
-See `apps/web/README.md` (mock execution; screenshots in `docs/screens/`).
-
-## Layout
-`apps/web`, `apps/api`, `agents/*`, `contracts/`, `integrations/*`, `indexer/`, `packages/shared-types`, `assets/*`.
+| Web | Next.js, TypeScript, Tailwind, viem |
 
 ## Uniswap v4 integration
-Every crew trade is a real swap through a Uniswap v4 pool that carries the `GrandlineBattleHook`. Agents only propose; the contracts decide what may execute.
 
-- `BattleManager.sol`: creates a battle for one pool with per-direction swap caps and a duration, registers one executor per crew, and opens and closes trading.
-- `BattleExecutor.sol`: one contract per crew holds that crew's funds. Only the backend operator key can call `swap`, and the owner can withdraw only once no battle using the executor is still open.
-- `GrandlineBattleHook.sol`: `beforeSwap` reverts unless the swap comes from a registered executor, the battle is active and bound to this pool, the swap is exact-input, and the amount is within that direction's cap. `afterSwap` stores and emits a `SwapRecorded` entry (battle, crew, executor, amounts) for every swap.
-- Prices for the agents are read from the same pool (`StateView.getSlot0`), and every swap is simulated before it is signed, so a rule violation fails with no gas spent.
-- Results are scored from the executors' on-chain token balances, never from agent output.
+Every crew trade is a real swap through a Uniswap v4 pool that carries `GrandlineBattleHook`. Agents only propose; the contracts decide what may execute.
 
-Status: 18 Foundry tests pass; the Python executor is tested against a full local v4 stack on anvil, and the Base Sepolia deploy (`DeployGrandline` then `SetupBattle`) is rehearsed end to end there. Not yet deployed to Base Sepolia. Runbook: `contracts/README.md`. Build friction: `FEEDBACK.md`.
+- **`BattleManager`** creates a battle for one pool with per-direction swap caps and a duration, registers one executor per crew, and opens and closes trading.
+- **`BattleExecutor`** holds one crew's funds. Only the operator key can call `swap`; the owner can withdraw only when no battle using it is open.
+- **`GrandlineBattleHook`**: `beforeSwap` reverts unless the swap comes from a registered executor, the battle is active and bound to this pool, the swap is exact-input, and the amount is within that direction's cap. `afterSwap` emits a `SwapRecorded` entry for every swap.
+- Every swap is simulated before it is signed, so a rule violation fails without spending gas.
+
+## Trust model
+
+Stated plainly:
+
+- **Agents never hold keys.** They produce proposals. One operator key signs, and only through the executor contract.
+- **Scores come from the chain.** Net return is computed from the executors' token balances, valued at one shared pool price.
+- **Fail closed.** Stale quotes, provider errors or unreconciled balances stop trading; they never default to "approved".
+- **Thin pool.** The testnet pool is shallow, so a crew's own buys move the price it is valued at. The arena says so next to the chart.
+
+## Deployed contracts
+
+Base Sepolia, chain id 84532.
+
+| Contract | Address |
+|---|---|
+| BattleManager | [`0xf08b5da9ab8456ced1e680add9c11d158e41b01e`](https://sepolia.basescan.org/address/0xf08b5da9ab8456ced1e680add9c11d158e41b01e) |
+| GrandlineBattleHook | [`0xF83c4615045a1a6801abB4119fcbbD4e743b40C0`](https://sepolia.basescan.org/address/0xF83c4615045a1a6801abB4119fcbbD4e743b40C0) |
+| BattleExecutor (crew A) | [`0x7e09a283bee44eea03b0cbb96f4a93c6a619f95b`](https://sepolia.basescan.org/address/0x7e09a283bee44eea03b0cbb96f4a93c6a619f95b) |
+| BattleExecutor (crew B) | [`0x34530e52a3c9f2a6c6736e19eff53bfd80025739`](https://sepolia.basescan.org/address/0x34530e52a3c9f2a6c6736e19eff53bfd80025739) |
+| Pool (USDC / WETH) | `0x4975d2b340985fcbf175f846424bf19683c900dd89a7060b551c4722087b28c6` |
+
+## Repository structure
+
+```text
+contracts/            Foundry: BattleManager, BattleExecutor, GrandlineBattleHook (18 tests)
+agents/               Navigator, Trader, Riskmaster, reconciler, Uniswap v4 executor (onchain.py)
+apps/api/             FastAPI: battles, event feed, transaction tracking, settlement
+apps/web/             Next.js: landing, lobby, arena, bounty, captain, about
+integrations/         Hedera and ENS
+docs/                 PRD, build pack, art direction, audits, screenshots
+```
+
+## Testing
+
+```bash
+cd contracts && forge test                                   # 18 passing
+.venv/bin/python -m pytest agents apps/api integrations -q   # 116 passing
+cd apps/web && npx tsc --noEmit                              # type check
+```
+
+## Current limitations
+
+- Testnet only. Tokens have no value.
+- The hosted demo crews run preset strategies, not live Claude agents.
+- One operator key signs for both crews; a production version would separate them.
+- Open items are tracked in [`docs/PENDING.md`](docs/PENDING.md) and [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
 
 ## Principles
+
 1. LLMs propose; deterministic code validates; execution infra signs; contracts enforce.
-2. Fail closed on stale quotes, provider failure, or unreconciled state.
-3. Results come from on-chain balances, never LLM-reported figures.
-4. Original art only. No copyrighted characters, logos, or symbols.
+2. Fail closed on stale quotes, provider failure or unreconciled state.
+3. Results come from on-chain balances, never from LLM-reported figures.
+4. Original art only. Partner logos (Uniswap, Hedera, ENS) are the projects' official files, used to name what GRANDLINE is built on; no endorsement is implied.
+
+## About
+
+Built by Abhinav for ETHGlobal Agentic Markets 2026. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md). Docs: [PRD](docs/PRD.md) · [Build pack](docs/BUILD_PACK.md) · [Art direction](docs/ART_DIRECTION.md) · [Asset manifest](docs/v2/ASSET-MANIFEST.md).

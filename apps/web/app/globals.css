@@ -317,3 +317,7 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 }
 @media (max-width: 767px) { .gl-manga { grid-template-columns: 1fr; } .gl-manga__p--wide, .gl-manga__p--tall { grid-column: auto; grid-row: auto; } .gl-manga__p--tall { min-height: 22rem; } }
 @media (prefers-reduced-motion: reduce) { .gl-manga__p, .gl-manga__next span { animation: none !important; } }
+
+/* Partner marks: official logos kept at their own colours and proportions, with clear space. */
+.gl-partner__mark { display: inline-flex; align-items: center; gap: .6rem; padding: .35rem 0; }
+.gl-partner { border-top: 3px solid var(--gl-ink); padding-top: .75rem; }
