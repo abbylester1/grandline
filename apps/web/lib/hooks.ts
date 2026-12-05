@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function usePoll<T>(fetcher: () => Promise<T>, ms: number, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Hold the latest fetcher in a ref so callers can pass inline closures without restarting the interval each render.
   const ref = useRef(fetcher);
   ref.current = fetcher;
   const run = useCallback(async () => {
