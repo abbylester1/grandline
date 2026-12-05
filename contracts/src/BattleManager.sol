@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+
+/// @title BattleManager
+/// @notice Source of truth for GRANDLINE battle state and rules. The hook and executors read from here.
+/// @dev Rules are fixed at creation and can never change. A COMPLETED battle is immutable.
+contract BattleManager {
+    enum Status {
+        CREATED,
+        CREWS_REGISTERED,
+        ACTIVE,
+        SETTLING,
+        COMPLETED
+    }
+
+    struct Rules {
+        PoolId poolId; // the single approved pool
+        uint256 maxSwapAmount; // max exact-input amount per swap, in base units of the input token
+        uint64 duration; // seconds; trading window is [startTime, startTime + duration)
+    }
+
+    struct Battle {
+        Rules rules;
+        Status status;
+        uint64 startTime;
+        uint64 endTime;
+        bytes32 crewA;
+        bytes32 crewB;
+    }
+
+    uint8 public constant CREWS_REQUIRED = 2;
+
+    address public immutable admin;
+    uint256 public battleCount;
+
+    mapping(uint256 => Battle) private _battles;
+    mapping(uint256 => mapping(bytes32 => address)) public crewExecutor; // battleId => crewId => executor
+    mapping(uint256 => uint8) public crewCount;
+
+    event BattleCreated(uint256 indexed battleId, PoolId indexed poolId, uint256 maxSwapAmount, uint64 duration);
+    event CrewRegistered(uint256 indexed battleId, bytes32 indexed crewId, address executor);
+    event BattleStarted(uint256 indexed battleId, uint64 startTime, uint64 endTime);
+    event BattleSettling(uint256 indexed battleId);
+    event BattleCompleted(uint256 indexed battleId);
+
+    error NotAdmin();
+    error WrongStatus(Status actual);
+    error InvalidRules();
+    error InvalidCrew();
+    error CrewAlreadyRegistered();
+    error ExecutorAlreadyUsed();
+    error UnknownBattle();
+    error WindowNotElapsed();
+
+    constructor(address _admin) {
+        admin = _admin;
+    }
+
+    modifier onlyAdmin() {
+        if (msg.sender != admin) revert NotAdmin();
+        _;
+    }
+
+    function createBattle(Rules calldata rules) external onlyAdmin returns (uint256 battleId) {
+        if (rules.maxSwapAmount == 0 || rules.duration == 0) revert InvalidRules();
+        battleId = ++battleCount;
+        _battles[battleId].rules = rules;
+        _battles[battleId].status = Status.CREATED;
+        emit BattleCreated(battleId, rules.poolId, rules.maxSwapAmount, rules.duration);
+    }
+
+    /// @notice Register a crew and the single executor contract allowed to trade for it.
+    function registerCrew(uint256 battleId, bytes32 crewId, address executor) external onlyAdmin {
+        Battle storage b = _get(battleId);
+        if (b.status != Status.CREATED) revert WrongStatus(b.status);
+        if (crewId == bytes32(0) || executor == address(0)) revert InvalidCrew();
+        if (crewExecutor[battleId][crewId] != address(0)) revert CrewAlreadyRegistered();
+
+        uint8 n = crewCount[battleId];
+        if (n == 1) {
+            if (b.crewA == crewId) revert CrewAlreadyRegistered();
+            if (crewExecutor[battleId][b.crewA] == executor) revert ExecutorAlreadyUsed();
+            b.crewB = crewId;
+        } else {
+            b.crewA = crewId;
+        }
+        crewExecutor[battleId][crewId] = executor;
+        crewCount[battleId] = n + 1;
+        emit CrewRegistered(battleId, crewId, executor);
+
+        if (n + 1 == CREWS_REQUIRED) b.status = Status.CREWS_REGISTERED;
+    }
+
+    function startBattle(uint256 battleId) external onlyAdmin {
+        Battle storage b = _get(battleId);
+        if (b.status != Status.CREWS_REGISTERED) revert WrongStatus(b.status);
+        b.status = Status.ACTIVE;
+        b.startTime = uint64(block.timestamp);
+        b.endTime = uint64(block.timestamp) + b.rules.duration;
+        emit BattleStarted(battleId, b.startTime, b.endTime);
+    }
+
+    /// @notice Stop accepting trades. Allowed only after the window has elapsed.
+    function endBattle(uint256 battleId) external onlyAdmin {
+        Battle storage b = _get(battleId);
+        if (b.status != Status.ACTIVE) revert WrongStatus(b.status);
+        if (block.timestamp < b.endTime) revert WindowNotElapsed();
+        b.status = Status.SETTLING;
+        emit BattleSettling(battleId);
+    }
+
+    /// @notice Finalize after off-chain reconciliation. Terminal.
+    function completeBattle(uint256 battleId) external onlyAdmin {
+        Battle storage b = _get(battleId);
+        if (b.status != Status.SETTLING) revert WrongStatus(b.status);
+        b.status = Status.COMPLETED;
+        emit BattleCompleted(battleId);
+    }
+
+    // ---- views used by the hook and executors ----
+
+    function getBattle(uint256 battleId) external view returns (Battle memory) {
+        return _get(battleId);
+    }
+
+    function statusOf(uint256 battleId) external view returns (Status) {
+        return _get(battleId).status;
+    }
+
+    /// @notice True only while ACTIVE and inside the trading window.
+    function isTradingOpen(uint256 battleId) public view returns (bool) {
+        Battle storage b = _get(battleId);
+        return b.status == Status.ACTIVE && block.timestamp >= b.startTime && block.timestamp < b.endTime;
+    }
+
+    function isExecutorFor(uint256 battleId, bytes32 crewId, address executor) external view returns (bool) {
+        return executor != address(0) && crewExecutor[battleId][crewId] == executor;
+    }
+
+    function rulesOf(uint256 battleId) external view returns (Rules memory) {
+        return _get(battleId).rules;
+    }
+
+    function _get(uint256 battleId) internal view returns (Battle storage b) {
+        b = _battles[battleId];
+        if (battleId == 0 || battleId > battleCount) revert UnknownBattle();
+    }
+}
