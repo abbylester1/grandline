@@ -42,7 +42,7 @@ export function ArenaHighlights() {
                 );
               })}
             </div>
-            <p className="headline mt-2 text-center text-4xl text-crimson" aria-hidden>VS</p>
+            <p className="relative mt-2 overflow-hidden py-1 text-center" aria-hidden><span className="gl-speedlines" /><span className="headline gl-vs relative text-5xl text-crimson">VS</span></p>
             <div className="num mt-2 flex flex-wrap items-center justify-center gap-3 text-sm text-slate">
               <span className="border border-ink px-2 text-ink">{featured.status}</span>
               <span>{fmtUnits(featured.starting_capital, 0)} USDC each</span>

@@ -46,7 +46,7 @@ export default function Lobby() {
               <div className="num text-lg">#{b.id}</div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 {b.crew_details.length === 0 ? <span className="text-slate">Waiting for crews</span> : b.crew_details.map((c, i) => (
-                  <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline text-crimson">VS</span>}
+                  <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline gl-vs text-crimson" aria-hidden>VS</span>}
                     <CrewEmblem side={sideOf(c.emblem)} className="h-8 w-8" label={c.name} /><span className="truncate font-body">{c.name}</span></span>))}
                 <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
               </div>

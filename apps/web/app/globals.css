@@ -171,3 +171,72 @@ body.gl-app { font-family: var(--font-editorial), Georgia, serif; }
 .gl-label { display: block; font-family: var(--font-display), Impact, sans-serif; text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; }
 .gl-label input, .gl-label select, .gl-label textarea { font-family: var(--font-numeric), monospace; text-transform: none; letter-spacing: 0; font-size: .875rem; }
 .gl-timeline__row .text-sm, .gl-timeline__row b { overflow-wrap: anywhere; }
+
+/* =================== Manga layer v2: visible ink, subtle motion =================== */
+/* Screentone fields (halftone dots), light and dark variants */
+.gl-tone-field { background-image: radial-gradient(color-mix(in srgb, var(--gl-ink) 14%, transparent) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+.arena-dark .gl-tone-field, .gl-tone-field--dark { background-image: radial-gradient(color-mix(in srgb, var(--gl-paper) 7%, transparent) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+/* Speed lines: radial ink strokes, masked to fade at the centre */
+.gl-speedlines { position: absolute; inset: -20%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-ink) 13%, transparent) 0deg .6deg, transparent .6deg 6deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 70%); }
+.arena-dark .gl-speedlines { background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-paper) 9%, transparent) 0deg .6deg, transparent .6deg 7deg); }
+/* Speech bubble with ink tail (agent lines) */
+.gl-bubble { position: relative; background: var(--gl-paper); color: var(--gl-ink); border: 2px solid var(--gl-ink); border-radius: 14px 14px 14px 4px; padding: .45rem .7rem; margin-top: .5rem; }
+.gl-bubble::after { content: ""; position: absolute; left: 14px; bottom: -10px; border: 10px solid transparent; border-top-color: var(--gl-ink); border-bottom: 0; border-left: 0; }
+.gl-bubble::before { content: ""; position: absolute; left: 16px; bottom: -6px; border: 7px solid transparent; border-top-color: var(--gl-paper); border-bottom: 0; border-left: 0; z-index: 1; }
+.gl-bubble .gl-link { color: var(--gl-horizon); }
+/* SFX burst: decorative onomatopoeia on real events */
+.gl-sfx { position: absolute; top: -.6rem; right: .4rem; z-index: 2; pointer-events: none; font-family: var(--font-display), Impact, sans-serif; font-size: 2rem; letter-spacing: .04em;
+  color: var(--gl-paper); -webkit-text-stroke: 2px var(--gl-ink); paint-order: stroke fill; transform: rotate(-8deg); animation: gl-sfx 1.4s var(--gl-ease-out) both; }
+.gl-sfx--good { color: var(--gl-gold); } .gl-sfx--bad { color: var(--gl-warn); }
+@keyframes gl-sfx { 0% { opacity: 0; scale: .4; } 18% { opacity: 1; scale: 1.15; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+/* Ink stamps land */
+.stamp, .gl-score .gl-badge { animation: gl-stamp .5s var(--gl-ease-out) both; }
+@keyframes gl-stamp { 0% { opacity: 0; scale: 1.6; rotate: -10deg; } 60% { opacity: 1; scale: .94; } 100% { scale: 1; rotate: -4deg; } }
+.stamp { rotate: -4deg; }
+/* Headline ink wipe on load */
+h1.headline { animation: gl-ink-wipe .7s var(--gl-ease-out) both; }
+@keyframes gl-ink-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* Buttons: ink press */
+.btn { transition: translate var(--gl-motion-fast) var(--gl-ease-out), box-shadow var(--gl-motion-fast) var(--gl-ease-out); box-shadow: 0 0 0 var(--gl-ink); }
+.btn:hover:not(:disabled) { translate: -2px -2px; box-shadow: 3px 3px 0 var(--gl-ink); }
+.btn:active:not(:disabled) { translate: 0 0; box-shadow: 0 0 0 var(--gl-ink); }
+.arena-dark .btn:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--gl-line); }
+/* Panels: shadow shifts on hover (interactive cards only) */
+.panel-manga, a.panel, .panel:has(a, button) { transition: translate var(--gl-motion-standard) var(--gl-ease-out), box-shadow var(--gl-motion-standard) var(--gl-ease-out); }
+.panel-manga:hover { translate: -2px -2px; box-shadow: 8px 8px 0 var(--gl-ink); }
+.arena-dark .panel-manga:hover { translate: 0 0; }
+/* Nav underline draws in */
+nav[aria-label="Main"] a { background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat; transition: background-size var(--gl-motion-standard) var(--gl-ease-out); }
+nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
+/* Kicker: small ink dash grows in */
+.kicker::before { content: ""; display: inline-block; width: 0; height: 2px; background: currentColor; vertical-align: middle; margin-right: .5rem; animation: gl-dash .6s .2s var(--gl-ease-out) forwards; }
+@keyframes gl-dash { to { width: 1.4rem; } }
+/* Numbers tick when the value changes (remounted by key) */
+.gl-tick { animation: gl-tick .45s var(--gl-ease-out); }
+@keyframes gl-tick { 0% { color: var(--gl-gold); translate: 0 -3px; } 100% { translate: 0 0; } }
+/* Timeline rows ink in */
+.gl-timeline__row { animation: gl-row-in .35s var(--gl-ease-out) both; }
+@keyframes gl-row-in { from { opacity: 0; translate: -6px 0; } }
+/* Pending badges breathe */
+.gl-tone-pending { animation: gl-breathe 1.8s ease-in-out infinite; }
+@keyframes gl-breathe { 50% { opacity: .55; } }
+/* Score bar: diagonal VS slash between crews */
+.gl-score { position: relative; overflow: hidden; }
+.gl-score__vs { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -8deg; z-index: 1; font-family: var(--font-display), Impact, sans-serif; font-size: 2.2rem;
+  color: var(--gl-crimson-on-dark); -webkit-text-stroke: 1.5px var(--gl-ink); paint-order: stroke fill; background: var(--gl-ink); padding: 0 .6rem; border: 2px solid var(--gl-line); }
+@media (max-width: 640px) { .gl-score__vs { display: none; } }
+/* Hero: speed lines turn very slowly */
+.gl-hero-lines { animation: gl-spin 120s linear infinite; }
+@keyframes gl-spin { to { rotate: 1turn; } }
+/* VS on landing pulses once in a while */
+.gl-vs { display: inline-block; animation: gl-vs 3.2s ease-in-out infinite; }
+@keyframes gl-vs { 0%, 85%, 100% { scale: 1; } 90% { scale: 1.18; rotate: -6deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gl-sfx, .stamp, .gl-score .gl-badge, h1.headline, .gl-tick, .gl-timeline__row, .gl-tone-pending, .gl-hero-lines, .gl-vs, .kicker::before { animation: none !important; }
+  .kicker::before { width: 1.4rem; }
+  .btn, .panel-manga, nav[aria-label="Main"] a { transition: none !important; }
+  .btn:hover:not(:disabled), .panel-manga:hover { translate: 0 0; }
+}

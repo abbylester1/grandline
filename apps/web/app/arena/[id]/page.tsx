@@ -66,7 +66,7 @@ export default function Arena() {
   const network = NETWORKS[b.chain_id] ?? `chain ${b.chain_id}`;
 
   return (
-    <div className="arena-dark min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
+    <div className="arena-dark gl-tone-field min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
       {b.mode === "mock" && (
         <div className="mb-3 border-2 border-crimson bg-paper px-3 py-2 text-center text-sm uppercase tracking-widest text-crimson" role="status">
           Mock execution: simulated market and fills. No funds, no on-chain trades.
@@ -105,7 +105,7 @@ export default function Arena() {
           <p className="kicker">Before the battle</p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-6">
             {[0, 1].map((i) => <div key={i} className="flex items-center gap-3"><CrewEmblem side={side(i)} className="h-16 w-16" label={crews[i]?.name} />
-              <span className="headline text-3xl">{crews[i]?.name ?? "Open seat"}</span>{i === 0 && <span className="headline ml-6 text-4xl text-crimson" aria-hidden>VS</span>}</div>)}
+              <span className="headline text-3xl">{crews[i]?.name ?? "Open seat"}</span>{i === 0 && <span className="headline gl-vs ml-6 text-4xl text-crimson" aria-hidden>VS</span>}</div>)}
           </div>
           <p className="mt-3 text-center text-sm text-line">Waiting for {crews.length < 2 ? `${2 - crews.length} more crew(s)` : "the creator to start"}. Tokens: {b.rules.allowed_tokens.join(", ")} · {Math.round(b.rules.duration_seconds / 60)} min.</p>
           {crews.length < 2 && <p className="mt-2 text-center"><Link className="gl-link" href="/lobby">Join from the lobby</Link></p>}
@@ -121,13 +121,14 @@ export default function Arena() {
 
       {live && crews.length === 2 && (
         <section className="gl-score" aria-label="Score">
+          <span className="gl-score__vs" aria-hidden>VS</span>
           {crews.map((c, i) => { const r = board.data?.ranking.find((x) => x.crew_id === c.id); const pct = r?.net_return_pct ?? P[i]?.net_return_pct;
             const lead = board.data?.ranking[0]?.crew_id === c.id && board.data.ranking.length > 1 && board.data.ranking[0].net_return_pct !== board.data.ranking[1].net_return_pct;
             return (
               <div key={c.id} className={`gl-score__side gl-score__side--${side(i)}`}>
                 <CrewEmblem side={side(i)} className="h-10 w-10 shrink-0" label={c.name} />
                 <span className="headline text-2xl">{c.name}</span>
-                <b className="num text-2xl">{pct == null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}</b>
+                <b key={pct ?? "none"} className="num gl-tick text-2xl">{pct == null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}</b>
                 {lead && <span className="gl-badge">Leading</span>}
                 {P[i]?.halted && <span className="gl-badge gl-halt-badge">Halted</span>}
               </div>); })}

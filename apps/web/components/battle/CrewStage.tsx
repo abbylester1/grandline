@@ -4,6 +4,9 @@ import { fmtPct, fmtUsd, type CrewDetail, type Portfolio } from "@/lib/api";
 import { STAGE, type ActionView } from "@/lib/battle";
 import { StatusBadge } from "./shared";
 
+// Decorative onomatopoeia for events that just arrived; status text carries the meaning.
+const SFX: Record<string, string> = { good: "DON!", bad: "NO!", pending: "SWOOSH" };
+
 const FLOW: { key: "navigator" | "trader" | "riskmaster" | "executor"; label: string }[] = [
   { key: "navigator", label: "Navigator" }, { key: "trader", label: "Trader" }, { key: "riskmaster", label: "Riskmaster" }, { key: "executor", label: "Executor" }];
 
@@ -59,18 +62,19 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
       </header>
       <div className="gl-nav-box" aria-live="polite">
         <div className="text-xs uppercase tracking-wider text-line">Last reconciled NAV</div>
-        <div className="num text-3xl">{fmtUsd(portfolio?.nav)}</div>
+        <div key={portfolio?.nav ?? "none"} className="num gl-tick text-3xl">{fmtUsd(portfolio?.nav)}</div>
         <div className={`num ${ret == null ? "" : ret >= 0 ? "text-up-dark" : "text-down-dark"}`}>{fmtPct(ret)} net return
           {startNav != null && <span className="text-xs text-line"> · from {fmtUsd(startNav)}</span>}</div>
         <div className="num text-xs text-line">{last ? `valued ${new Date(last.timestamp).toLocaleTimeString()} · round ${last.round}` : "not valued yet"}</div>
         {portfolio?.halted && <div className="gl-halt" role="status">Halted: balances did not reconcile with the chain. No further trades until an operator reconciles.</div>}
       </div>
-      <div key={latest?.event_id ?? "none"} className={`gl-banner ${motion}`} role="status">
+      <div key={latest?.event_id ?? "none"} className={`gl-banner relative ${motion}`} role="status">
+        {fresh && SFX[STAGE[stage].tone] && <span className={`gl-sfx gl-sfx--${STAGE[stage].tone}`} aria-hidden>{stage === "halted" ? "HALT!" : SFX[STAGE[stage].tone]}</span>}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge stage={stage} />
           {action?.round != null && <span className="num text-xs text-line">round {action.round}</span>}
         </div>
-        <p className="mt-1 text-sm">{latest ? latest.summary : "No action yet."}</p>
+        <p className="gl-bubble text-sm">{latest ? latest.summary : "No action yet."}</p>
         {action && (action.tx || action.events.some((e) => e.type === "trade_proposed")) && (
           <button type="button" className="gl-link mt-1" onClick={() => onInspect(action)}>Inspect action{action.tx?.tx_hash ? " and transaction" : ""} →</button>)}
       </div>

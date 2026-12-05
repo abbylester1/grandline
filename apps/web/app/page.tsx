@@ -20,7 +20,8 @@ const CREWS: { side: Side; line: string }[] = [
 export default function Landing() {
   return (
     <div>
-      <section className="relative overflow-hidden border-b-[3px] border-ink">
+      <section className="gl-tone-field relative overflow-hidden border-b-[3px] border-ink">
+        <div className="gl-speedlines gl-hero-lines" aria-hidden />
         <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_1.1fr]">
           <div className="min-w-0">
             <p className="kicker">Agentic trading arena · Base Sepolia</p>
@@ -65,13 +66,13 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="border-y-[3px] border-ink bg-paper" aria-labelledby="how">
+      <section className="gl-tone-field border-y-[3px] border-ink bg-paper" aria-labelledby="how">
         <div className="mx-auto max-w-7xl px-4 py-14">
           <p className="kicker">How a move happens</p>
           <h2 id="how" className="headline mt-1 text-5xl">LLMs propose. Code decides. The chain confirms.</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-5">
             {FLOW.map(([t, ev, b], i) => (
-              <li key={t} className="panel relative flex h-full flex-col p-4">
+              <li key={t} className="panel-manga relative flex h-full flex-col p-4">
                 <span className="headline text-4xl text-crimson">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="headline mt-1 text-2xl">{t}</h3>
                 <span className="mt-1 inline-block border border-ink px-1 text-[0.65rem] uppercase tracking-wider">{ev}</span>
