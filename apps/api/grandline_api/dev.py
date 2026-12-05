@@ -17,6 +17,8 @@ from .main import create_app, utcnow
 
 
 class DevVerifier:
+    """Accepts `dev:<name>` tokens and derives a deterministic fake wallet from the name."""
+
     def verify(self, access_token: str, identity_token: str | None) -> Identity:
         if not access_token.startswith("dev:") or len(access_token) < 5:
             raise AuthError("dev tokens look like dev:<name>")
