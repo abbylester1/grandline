@@ -22,6 +22,7 @@ class MockEngineFactory:
         self.seed = seed
 
     def build(self, rules, crew_ids, starting, clock) -> Battle:
+        # One market object is shared so both crews see the same prices and are marked to market identically.
         market = MockMarketData(seed=self.seed, clock=clock)
         battle = Battle(rules, market, clock)
         prices = {"USDC": 1.0, "WETH": 2000.0}
