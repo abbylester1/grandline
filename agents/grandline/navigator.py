@@ -6,6 +6,7 @@ from .interfaces import LLMClient
 from .llm_io import call_validated
 from .schemas import BattleRules, MarketSnapshot, Signal, SignalType
 
+# The Navigator only reads data and emits a signal. It never sees balances and cannot move funds.
 INSTRUCTIONS = (
     "You are the Navigator of a trading crew. Read ONLY the provided market data for approved tokens. "
     "Identify at most one opportunity. Return JSON: signal (BUY|SELL|HOLD), token, quote_token, "
@@ -14,6 +15,7 @@ INSTRUCTIONS = (
 
 
 def run_navigator(llm: LLMClient, market: MarketSnapshot, rules: BattleRules, now: datetime, retries: int = 2) -> Signal:
+    """Ask the LLM for one signal, then deterministically downgrade anything out of bounds to HOLD."""
     payload = {
         "market": market.model_dump(mode="json"),
         "allowed_tokens": sorted(rules.allowed_tokens),
