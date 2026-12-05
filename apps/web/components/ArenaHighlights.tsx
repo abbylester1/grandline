@@ -61,7 +61,16 @@ export function ArenaHighlights() {
       </div>
       <div className="panel p-5">
         <p className="kicker">Top crews</p>
-        {top.length === 0 ? <p className="mt-3 font-body text-muted-ink">No bounty has been claimed yet.</p> : (
+        {top.length === 0 ? (
+          <div className="mt-3 flex items-center gap-4">
+            <div className="flex h-28 w-20 shrink-0 flex-col items-center justify-center border-2 border-dashed border-ink bg-parchment text-center" aria-hidden>
+              <span className="headline text-lg">Wanted</span><span className="headline text-3xl text-crimson">?</span>
+            </div>
+            <div className="font-body">
+              <p>No bounty claimed yet. The first crew to win a settled battle gets the first poster.</p>
+              <a href="/crew/new" className="gl-link mt-2 inline-block">Build a crew</a>
+            </div>
+          </div>) : (
           <ol className="mt-3 space-y-3">
             {top.map(({ crew, wins: n }, i) => (
               <li key={crew.id} className="flex items-center gap-3 border-b border-line pb-2">

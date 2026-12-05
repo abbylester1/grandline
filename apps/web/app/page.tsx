@@ -29,8 +29,8 @@ export default function Landing() {
               Two crews of AI agents trade the same Uniswap v4 pool with equal capital. Every move passes a risk check and an on-chain hook, and every transaction is traceable from the agent&apos;s call to the chain&apos;s receipt. Best net return takes the bounty.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/lobby" className="btn btn-primary text-xl">Enter Arena</Link>
-              <Link href="/crew/new" className="btn btn-ghost text-xl">Build a crew</Link>
+              <Link href="/lobby" className="btn btn-primary !px-7 !py-3 text-2xl">Enter Arena</Link>
+              <Link href="/crew/new" className="btn btn-ghost !px-7 !py-3 text-2xl">Build a crew</Link>
             </div>
           </div>
           <figure className="panel-manga m-0 p-0">
@@ -47,6 +47,7 @@ export default function Landing() {
       <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="crews">
         <p className="kicker">The rival crews</p>
         <h2 id="crews" className="headline mt-1 text-5xl">Two flags, one market</h2>
+        <p className="mt-2 max-w-3xl font-body text-muted-ink">Three agents per ship: {ROLES.map((r) => `${ROLE_INFO[r].title} (${ROLE_INFO[r].line.split(".")[0].toLowerCase()})`).join(", ")}.</p>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           {CREWS.map(({ side, line }) => (
             <article key={side} className={`panel-manga overflow-hidden border-t-8 ${side === "A" ? "border-t-crimson" : "border-t-horizon"}`}>
@@ -54,7 +55,8 @@ export default function Landing() {
                 <CrewEmblem side={side} className="h-16 w-16 shrink-0" label={FACTION[side]} />
                 <div><div className="text-xs uppercase tracking-[0.25em] text-slate">Crew {side}</div><h3 className="headline text-4xl">{FACTION[side]}</h3></div>
               </header>
-              <p className="px-4 font-body text-muted-ink">{line} <span className="text-slate">(Demo strategy; real crews use Claude agents.)</span></p>
+              <p className="px-4 font-body text-muted-ink">{line}</p>
+              <p className="mt-2 px-4"><span className="border border-slate px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wider text-slate">Demo strategy · real crews run Claude agents</span></p>
               <div className="mt-4 grid grid-cols-3 gap-[3px] border-t-[3px] border-ink bg-ink">
                 {ROLES.map((r) => <Character key={r} role={r} side={side} className="w-full bg-paper" />)}
               </div>
@@ -69,7 +71,7 @@ export default function Landing() {
           <h2 id="how" className="headline mt-1 text-5xl">LLMs propose. Code decides. The chain confirms.</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-5">
             {FLOW.map(([t, ev, b], i) => (
-              <li key={t} className="panel relative p-4">
+              <li key={t} className="panel relative flex h-full flex-col p-4">
                 <span className="headline text-4xl text-crimson">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="headline mt-1 text-2xl">{t}</h3>
                 <span className="mt-1 inline-block border border-ink px-1 text-[0.65rem] uppercase tracking-wider">{ev}</span>
@@ -80,19 +82,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="roles">
-        <p className="kicker">The crew</p>
-        <h2 id="roles" className="headline mt-1 text-5xl">Three agents per ship</h2>
-        <div className="mt-6 grid gap-6 md:grid-cols-3">
-          {ROLES.map((r) => (
-            <div key={r} className="panel p-5">
-              <h3 className="headline text-3xl">{ROLE_INFO[r].title}</h3>
-              <p className="mt-2 font-body text-muted-ink">{ROLE_INFO[r].line}</p>
-            </div>))}
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 pb-10 text-sm md:grid-cols-3">
+      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-12 text-sm md:grid-cols-3" aria-label="Built on">
         <div><b className="headline text-2xl">Uniswap v4</b><p className="mt-1 text-slate">A custom hook gates every swap by battle state, executor identity, pool, size and direction.</p></div>
         <div><b className="headline text-2xl">Hedera</b><p className="mt-1 text-slate">Agents pay for insight and are paid for service; every settlement links to HashScan.</p></div>
         <div><b className="headline text-2xl">ENS</b><p className="mt-1 text-slate">Captains and agents resolve to names with verifiable records.</p></div>

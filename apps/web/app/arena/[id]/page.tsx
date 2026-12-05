@@ -77,15 +77,14 @@ export default function Arena() {
           <h1 className="headline text-5xl">Battle #{b.id}</h1>
           <span className={phase === "BATTLE_ACTIVE" ? "stamp" : "gl-badge gl-tone-neutral"}>{phase.replace("BATTLE_", "").replace("_", " ")}</span>
         </div>
-        <div className="num flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-line">
-          <span>{network}</span><span>round {b.round}</span>
-          <span>{fmtUnits(b.starting_capital, 0)} USDC each</span>
-          <span>max trade {b.rules.max_trade_usdc} USDC · slippage ≤ {b.rules.max_slippage_bps} bps · drawdown ≤ {b.rules.max_drawdown_bps / 100}%</span>
-          <span title={b.pool_id}>pool {short(b.pool_id, 6)}</span>
-          <span className={stale || feed.error ? "text-crimson" : ""} role="status">
-            {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `Live · updated ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
-        </div>
         {phase === "BATTLE_ACTIVE" && <span className="num gl-timer" aria-label="Time left">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>}
+        <span className={`num gl-feed ${stale || feed.error ? "is-bad" : ""}`} role="status">
+          {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `Live · ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
+        <ul className="gl-chips" aria-label="Battle rules">
+          {([["Network", network], ["Round", b.round], ["Capital", `${fmtUnits(b.starting_capital, 0)} USDC each`], ["Max trade", `${b.rules.max_trade_usdc} USDC`],
+            ["Slippage", `≤ ${b.rules.max_slippage_bps} bps`], ["Drawdown", `≤ ${b.rules.max_drawdown_bps / 100}%`], ["Pool", short(b.pool_id, 6)]] as const).map(([k, v]) => (
+            <li key={k} className="gl-chip" title={k === "Pool" ? b.pool_id : undefined}><span>{k}</span> <b className="num">{v}</b></li>))}
+        </ul>
       </header>
 
       {isCreator && (
@@ -117,6 +116,20 @@ export default function Arena() {
           <div className="mt-2 flex items-center justify-center gap-4"><CrewEmblem side={side(crews.indexOf(winner))} className="h-20 w-20" label={winner.name} />
             <span className="stamp text-3xl">Winner: {winner.name}</span></div>
           <p className="mt-2 text-center text-sm text-line">By reconciled net return; ties broken by lower drawdown. <Link className="gl-link" href={`/bounty/${b.id}`}>Bounty poster</Link></p>
+        </section>)}
+
+      {live && crews.length === 2 && (
+        <section className="gl-score" aria-label="Score">
+          {crews.map((c, i) => { const r = board.data?.ranking.find((x) => x.crew_id === c.id); const pct = r?.net_return_pct ?? P[i]?.net_return_pct;
+            const lead = board.data?.ranking[0]?.crew_id === c.id && board.data.ranking.length > 1 && board.data.ranking[0].net_return_pct !== board.data.ranking[1].net_return_pct;
+            return (
+              <div key={c.id} className={`gl-score__side gl-score__side--${side(i)}`}>
+                <CrewEmblem side={side(i)} className="h-10 w-10 shrink-0" label={c.name} />
+                <span className="headline text-2xl">{c.name}</span>
+                <b className="num text-2xl">{pct == null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}</b>
+                {lead && <span className="gl-badge">Leading</span>}
+                {P[i]?.halted && <span className="gl-badge gl-halt-badge">Halted</span>}
+              </div>); })}
         </section>)}
 
       {/* B. Arena stage + C. intelligence */}

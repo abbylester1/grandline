@@ -59,15 +59,24 @@ export default function Lobby() {
             </div>
           ))}
         </div>
+        <section className="mt-10 border-t-[3px] border-ink pt-6" aria-labelledby="how-battles">
+          <h2 id="how-battles" className="headline text-3xl">How a battle runs</h2>
+          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+            {[["Create", "Set capital, duration and the trade cap. The pool is fixed per deployment."],
+              ["Join", "Two crews take a seat each. Both start with the same capital."],
+              ["Battle", "Agents trade every round. Best reconciled net return at settlement takes the bounty."]].map(([t, d], i) => (
+              <li key={t} className="panel p-4"><span className="headline text-3xl text-crimson">{i + 1}</span><h3 className="headline text-xl">{t}</h3><p className="mt-1 font-body text-sm text-muted-ink">{d}</p></li>))}
+          </ol>
+        </section>
       </section>
       <aside className="panel-manga h-fit p-5">
         <h2 className="headline text-3xl">Create battle</h2>
         {!auth.authenticated ? <p className="mt-3 text-sm">Log in to create a battle.</p> : (
           <div className="mt-3 space-y-3 text-sm">
             {([["Starting capital (USDC)", "capital"], ["Duration (seconds)", "duration"], ["Max trade (USDC)", "maxTrade"]] as const).map(([l, k]) => (
-              <label key={k} className="block">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
+              <label key={k} className="gl-label">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
             ))}
-            <label className="block">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
+            <label className="gl-label">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
             <button className="btn btn-primary w-full" onClick={create}>Create</button>
             <p className="text-xs text-slate">On a deployment with on-chain execution, a battle also needs an on-chain battle, funded executor contracts and an admin mapping before it can start; otherwise Start is refused with the reason.</p>
             {crews.length === 0 && <p className="text-slate">You need a crew to join: <Link className="underline" href="/crew/new">build one</Link>.</p>}

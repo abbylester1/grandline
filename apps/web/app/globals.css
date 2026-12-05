@@ -61,7 +61,7 @@ body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
 .gl-tone-neutral { color: var(--gl-line); }
 .gl-tone-pending { color: var(--gl-gold); }
 .gl-tone-good { color: #6FCF97; }
-.gl-tone-bad { color: #E0605A; }
+.gl-tone-bad { color: #F2B544; }
 .gl-evidence { display: inline-block; font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; padding: 0 .35rem; border: 1px dashed var(--gl-line); color: var(--gl-line); white-space: nowrap; }
 [data-evidence="onchain"] .gl-evidence, .gl-evidence:where(:is([data-evidence="onchain"] *)) { border-style: solid; color: #9DBFE3; border-color: #9DBFE3; }
 [data-evidence="application"] .gl-evidence { border-style: solid; }
@@ -112,7 +112,7 @@ body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
 .gl-drawer__panel .gl-tone-neutral { color: var(--gl-slate); }
 .gl-drawer__panel .gl-tone-pending { color: #8A6420; }
 .gl-drawer__panel .gl-tone-good { color: #1F7A4A; }
-.gl-drawer__panel .gl-tone-bad { color: var(--gl-crimson); }
+.gl-drawer__panel .gl-tone-bad { color: #9A6A00; }
 .gl-h3 { font-family: var(--font-display), Impact, sans-serif; font-size: 1.35rem; letter-spacing: .05em; margin-top: 1.1rem; border-bottom: 2px solid var(--gl-ink); display: flex; gap: .5rem; align-items: center; }
 .gl-kv { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--gl-line); font-size: .85rem; }
 .gl-kv dt { color: var(--gl-slate); }
@@ -133,3 +133,32 @@ body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
 .gl-hero-waves { animation: gl-drift 14s linear infinite; }
 @keyframes gl-bob { 50% { translate: 0 4px; rotate: .6deg; } }
 @keyframes gl-drift { to { translate: -100px 0; } }
+
+/* ---- design audit fixes ---- */
+/* 1. Rules as chips, not a run-on line */
+.gl-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: 0; padding: 0; }
+.gl-chip { font-size: .72rem; border: 1px solid var(--gl-muted-ink); padding: .15rem .5rem; white-space: nowrap; }
+.gl-chip > span { color: var(--gl-line); text-transform: uppercase; letter-spacing: .08em; }
+.gl-chip > b { font-weight: 500; }
+.gl-feed { font-size: .72rem; color: var(--gl-line); }
+.gl-feed.is-bad { color: #F2B544; }
+/* 2. One score bar the eye lands on first */
+.gl-score { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--gl-muted-ink); margin-bottom: 1rem; border: 1px solid var(--gl-muted-ink); }
+.gl-score__side { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; background: #1E1C1A; border-top: 4px solid #E0605A; }
+.gl-score__side--B { border-top-color: #7FA9D6; justify-content: flex-end; text-align: right; }
+@media (max-width: 640px) { .gl-score { grid-template-columns: 1fr; } .gl-score__side--B { justify-content: flex-start; text-align: left; } }
+/* 5. Errors get their own tone (amber, hatched), separate from brand crimson */
+.gl-halt { margin-top: .5rem; border: 1px solid #F2B544; color: #F7D58A; padding: .4rem .6rem; font-size: .8rem;
+  background: repeating-linear-gradient(135deg, #F2B5441A 0 8px, transparent 8px 16px); }
+.gl-halt-badge { color: #F2B544; }
+.arena-dark .gl-alert { border-color: #F2B544; background: #2A2418; color: #F7D58A; }
+/* 11. No parchment gap between arena and footer */
+body.gl-app:has(.arena-dark) main, body.gl-app:has(.arena-dark) { background: var(--gl-ink); }
+/* 10. Collapsed repeat rows */
+.gl-timeline__row.is-run { opacity: .8; }
+.gl-timeline__row.has-tx { border-left: 3px solid #7FA9D6; padding-left: .5rem; }
+/* 6. Type roles: display = headings, buttons, labels; serif = prose; mono = data. No plain sans. */
+body.gl-app { font-family: var(--font-editorial), Georgia, serif; }
+.gl-label { display: block; font-family: var(--font-display), Impact, sans-serif; text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; }
+.gl-label input, .gl-label select, .gl-label textarea { font-family: var(--font-numeric), monospace; text-transform: none; letter-spacing: 0; font-size: .875rem; }
+.gl-timeline__row .text-sm, .gl-timeline__row b { overflow-wrap: anywhere; }
