@@ -50,6 +50,7 @@ class PrivyVerifier:
         claims = self._decode(access_token)
         wallet = None
         if identity_token:
+            # The wallet is only trusted if it comes from a signed identity token for the SAME user as the access token.
             idc = self._decode(identity_token)
             if idc["sub"] != claims["sub"]:
                 raise AuthError("identity token belongs to a different user")
@@ -72,6 +73,7 @@ def privy_verifier_from_env() -> PrivyVerifier:
 
 
 def get_db(request: Request):
+    """Per-request database session."""
     # SQLite runs on one shared connection (StaticPool) for dev/tests; concurrent polling requests would
     # corrupt each other's reads, so serialize them. Postgres uses a real pool and needs no lock.
     lock = getattr(request.app.state, "db_lock", None)
