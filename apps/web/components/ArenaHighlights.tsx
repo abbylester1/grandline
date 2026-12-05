@@ -59,7 +59,7 @@ export function ArenaHighlights() {
           </div>
         )}
       </div>
-      <div className="panel p-5">
+      <div className="panel-manga min-w-0 p-5">
         <p className="kicker">Top crews</p>
         {top.length === 0 ? (
           <div className="mt-3 flex items-center gap-4">

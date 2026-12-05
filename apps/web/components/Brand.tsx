@@ -12,9 +12,19 @@ export const ROLE_INFO: Record<Role, { title: string; line: string }> = {
 };
 const BASE = "/brand";
 
+/** Logo lockup: the emblem SVG plus live text in the site fonts, so it stays sharp at any size.
+ *  (The old all-in-one SVG drew its text with system fonts and a tagline too small to read in the nav.) */
 export function Logo({ variant = "light", className = "" }: { variant?: "light" | "dark"; className?: string }) {
-  const src = variant === "dark" ? `${BASE}/logo/grandline-primary-dark.svg` : `${BASE}/logo/grandline-primary.svg`;
-  return <img src={src} width={1200} height={360} alt="GRANDLINE, Agentic Trading Arena" className={`h-auto ${className}`} />;
+  const dark = variant === "dark";
+  return (
+    <span className={`gl-logo ${dark ? "gl-logo--dark" : ""} ${className}`}>
+      <img src={`${BASE}/logo/grandline-emblem.svg`} width={360} height={360} alt="" className="gl-logo__mark" />
+      <span className="gl-logo__text">
+        <span className="gl-logo__name">GRANDLINE</span>
+        <span className="gl-logo__sub">Agentic trading arena</span>
+      </span>
+    </span>
+  );
 }
 
 export function Emblem({ className = "", decorative = false }: { className?: string; decorative?: boolean }) {

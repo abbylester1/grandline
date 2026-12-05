@@ -14,7 +14,7 @@ export function Nav() {
   return (
     <header className="border-b-[3px] border-ink bg-paper">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
-        <Link href="/" aria-label="GRANDLINE home"><Logo className="w-32 sm:w-52" /></Link>
+        <Link href="/" aria-label="GRANDLINE home"><Logo /></Link>
         <nav aria-label="Main" className="order-3 flex w-full gap-5 font-display text-base tracking-wider sm:order-none sm:w-auto sm:text-lg">
           {LINKS.map(([href, label]) => (
             <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}

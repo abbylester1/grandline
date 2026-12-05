@@ -296,28 +296,44 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 .gl-more[open] > summary::after { content: "−"; }
 @media (prefers-reduced-motion: reduce) { .gl-story-strip li, .gl-detail-stamp { animation: none !important; } }
 
-/* Landing manga page: irregular panel grid, ink gutters, reveal on scroll where supported. */
-.gl-manga { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: .6rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.gl-manga__p { position: relative; overflow: hidden; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 5px 5px 0 var(--gl-ink); min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; }
-.gl-manga__p:nth-child(even) { rotate: .4deg; } .gl-manga__p:nth-child(3n) { rotate: -.5deg; }
+/* Landing manga page: straight panels, one art height per row, caption below the art (never over it). */
+.gl-manga { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gl-manga__p { display: flex; flex-direction: column; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 5px 5px 0 var(--gl-ink); min-width: 0; }
 .gl-manga__p--wide { grid-column: span 2; }
-.gl-manga__p--tall { grid-row: span 2; }
-.gl-manga__p--crews { justify-content: center; gap: 1rem; padding-top: 1.5rem; background-image: repeating-conic-gradient(from 0deg at 50% 45%, color-mix(in srgb, var(--gl-ink) 10%, transparent) 0deg .8deg, transparent .8deg 8deg); }
-.gl-manga__p > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-.gl-manga__cap { position: relative; margin: 0; background: var(--gl-paper); border-top: 3px solid var(--gl-ink); padding: .5rem .7rem; font-size: .9rem; }
-.gl-manga__cap b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; color: var(--gl-crimson); margin-right: .25rem; }
-.gl-manga__bubble { position: absolute; top: .6rem; right: .6rem; max-width: 70%; font-size: .85rem; margin: 0; }
-.gl-manga__sfx { position: absolute; top: 1rem; right: .8rem; font-family: var(--font-display), Impact, sans-serif; font-size: 4rem; line-height: 1; color: var(--gl-crimson); -webkit-text-stroke: 3px var(--gl-paper); paint-order: stroke fill; rotate: -10deg; }
-.gl-manga__stamp { position: absolute; top: 1rem; right: 1rem; font-size: 1.6rem; background: var(--gl-paper); }
-.gl-manga__next { margin-top: 2rem; text-align: center; }
+.gl-manga__p--full { grid-column: 1 / -1; }
+.gl-manga__art { position: relative; height: 17rem; overflow: hidden; border-bottom: 3px solid var(--gl-ink); }
+.gl-manga__p--full .gl-manga__art { height: 20rem; }
+.gl-manga__art:not(.gl-manga__art--crews) > img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.gl-manga__img--ship { object-position: 30% 60% !important; }
+.gl-manga__art--crews { display: flex; align-items: center; justify-content: center; gap: 1.5rem;
+  background-image: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-ink) 9%, transparent) 0deg .8deg, transparent .8deg 8deg); }
+.gl-manga__cap { flex: 1; margin: 0; padding: .75rem 1rem; font-size: .95rem; line-height: 1.45; display: flex; gap: .6rem; align-items: baseline; }
+.gl-manga__cap b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; font-size: 1.3rem; line-height: 1; color: var(--gl-crimson); }
+.gl-manga__bubble { position: absolute; left: .75rem; bottom: .9rem; margin: 0; max-width: 60%; font-size: .85rem; }
+.gl-manga__sfx { position: absolute; top: .75rem; right: .9rem; font-family: var(--font-display), Impact, sans-serif; font-size: 3.5rem; line-height: 1; color: var(--gl-crimson); -webkit-text-stroke: 3px var(--gl-paper); paint-order: stroke fill; rotate: -8deg; }
+.gl-manga__stamp { position: absolute; top: .9rem; right: .9rem; font-size: 1.3rem; background: var(--gl-paper); }
+.gl-manga__next { margin-top: 2.5rem; text-align: center; }
 .gl-manga__next span { display: inline-block; animation: gl-bob 1.6s ease-in-out infinite; }
 @supports (animation-timeline: view()) {
-  .gl-manga__p { animation: gl-panel-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
-  @keyframes gl-panel-in { from { opacity: 0; clip-path: inset(0 0 100% 0); translate: 0 24px; } to { opacity: 1; clip-path: inset(0); translate: 0 0; } }
+  .gl-manga__p { animation: gl-panel-in linear both; animation-timeline: view(); animation-range: entry 0% entry 50%; }
+  @keyframes gl-panel-in { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
 }
-@media (max-width: 767px) { .gl-manga { grid-template-columns: 1fr; } .gl-manga__p--wide, .gl-manga__p--tall { grid-column: auto; grid-row: auto; } .gl-manga__p--tall { min-height: 22rem; } }
+@media (max-width: 767px) { .gl-manga { grid-template-columns: 1fr; } .gl-manga__p--wide, .gl-manga__p--full { grid-column: auto; } .gl-manga__art, .gl-manga__p--full .gl-manga__art { height: 15rem; } }
 @media (prefers-reduced-motion: reduce) { .gl-manga__p, .gl-manga__next span { animation: none !important; } }
 
 /* Partner marks: official logos kept at their own colours and proportions, with clear space. */
 .gl-partner__mark { display: inline-flex; align-items: center; gap: .6rem; padding: .35rem 0; }
 .gl-partner { border-top: 3px solid var(--gl-ink); padding-top: .75rem; }
+
+/* Logo lockup: vector emblem + live type. Sizes in rem so it scales cleanly. */
+.gl-logo { display: inline-flex; align-items: center; gap: .6rem; color: var(--gl-ink); line-height: 1; }
+.gl-logo__mark { width: 2.5rem; height: 2.5rem; flex: none; }
+.gl-logo__text { display: grid; gap: .25rem; }
+.gl-logo__name { font-family: var(--font-display), Impact, sans-serif; font-size: 1.75rem; letter-spacing: .04em; border-bottom: 3px solid var(--gl-crimson); padding-bottom: .15rem; }
+.gl-logo__sub { font-family: var(--font-display), Impact, sans-serif; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--gl-slate); }
+.gl-logo--dark { color: var(--gl-paper); }
+.gl-logo--dark .gl-logo__mark { background: var(--gl-paper); border-radius: 50%; padding: .2rem; }
+.gl-logo--dark .gl-logo__sub { color: var(--gl-line); }
+.gl-logo--lg .gl-logo__mark { width: 3.5rem; height: 3.5rem; }
+.gl-logo--lg .gl-logo__name { font-size: 2.4rem; }
+@media (max-width: 639px) { .gl-logo__mark { width: 2rem; height: 2rem; } .gl-logo__name { font-size: 1.4rem; } .gl-logo__sub { display: none; } }
