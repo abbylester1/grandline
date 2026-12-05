@@ -1,0 +1,37 @@
+"use client";
+import type { Portfolio } from "@/lib/api";
+
+const COLORS = ["#A92B2B", "#151515"];
+
+/** NAV (net return %) over rounds for each crew. Hand-rolled SVG: no chart library needed. */
+export function NavChart({ series, labels }: { series: Portfolio[]; labels: string[] }) {
+  const W = 640, H = 260, P = { l: 48, r: 12, t: 12, b: 24 };
+  const pts = series.map((s) => s.snapshots.map((p) => ({ x: p.round, y: p.net_return_pct })));
+  const all = pts.flat();
+  if (all.length < 2) return <div className="flex h-[260px] items-center justify-center text-sm text-slate">Chart starts after the first round.</div>;
+  const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1);
+  const y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 0), pad = Math.max((y1 - y0) * 0.1, 0.05);
+  const sx = (x: number) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r);
+  const sy = (y: number) => P.t + (1 - (y - (y0 - pad)) / (y1 - y0 + 2 * pad)) * (H - P.t - P.b);
+  const ticks = [y0, 0, y1].filter((v, i, a) => a.indexOf(v) === i);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Net return by round">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={P.l} x2={W - P.r} y1={sy(t)} y2={sy(t)} stroke={t === 0 ? "#151515" : "#5E646B55"} strokeDasharray={t === 0 ? "" : "3 4"} />
+            <text x={P.l - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" className="num" fill="#5E646B">{t.toFixed(2)}%</text>
+          </g>
+        ))}
+        {pts.map((p, i) => (
+          <polyline key={i} fill="none" stroke={COLORS[i % 2]} strokeWidth="2.5" strokeDasharray={i === 1 ? "" : ""} points={p.map((q) => `${sx(q.x)},${sy(q.y)}`).join(" ")} />
+        ))}
+        <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="11" fill="#5E646B">round</text>
+      </svg>
+      <div className="flex gap-4 text-xs">
+        {labels.map((l, i) => (<span key={l + i} className="flex items-center gap-1"><i className="inline-block h-0.5 w-5" style={{ background: COLORS[i % 2] }} />{l}</span>))}
+      </div>
+    </div>
+  );
+}
