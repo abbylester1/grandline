@@ -23,11 +23,11 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 | # | Action | Why I cannot |
 |---|---|---|
 | B1 | ~~Run forge tests~~ | DONE 2026-12-05: 17/17 Foundry tests pass locally with libs pinned to v4-template commits (see contracts/README). |
-| B2 | Deploy to Base Sepolia (funded key + RPC URL), do one swap through the hook | No keys, and chain hosts are not reachable here. No on-chain swap exists yet. |
+| B2 | Deploy to Base Sepolia, do one swap through the hook | PARTLY DONE 2026-12-05: BattleManager 0xF08b5da9aB8456CeD1e680aDD9C11D158E41b01e and hook 0xF83c4615045a1a6801abB4119fcbbD4e743b40C0 deployed. Pool/battle setup waits on ~0.005 test ETH for WETH liquidity. No swap yet. |
 | B3 | Create and fund Hedera testnet accounts (agent, provider, buyer) and give me account IDs; keys via env, never chat | No accounts or keys |
 | B4 | Register the ENS name and set records (I generate the exact record list) | Needs the name owner's wallet |
 | B5 | Submit the **Uniswap Developer Feedback Form**; fill `FEEDBACK.md` from real build friction | Must be submitted by you |
-| B6 | Re-verify Uniswap v4 Base Sepolia addresses on BaseScan before deploy | I read them from docs but could not open BaseScan |
+| B6 | ~~Re-verify Uniswap v4 Base Sepolia addresses~~ | DONE 2026-12-05: PoolManager, CREATE2 deployer and WETH have code on Base Sepolia. |
 
 ## C. Verification gaps in what is already built
 - Privy verification is tested against locally generated ES256 keys, not a real Privy token.
