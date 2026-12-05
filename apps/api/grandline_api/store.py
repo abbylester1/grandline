@@ -23,7 +23,7 @@ class Store(Protocol):
     def acquire(self, key: str, ttl_seconds: int) -> str | None: ...  # owner token, or None if held
     def release(self, key: str, token: str) -> None: ...  # no-op unless `token` still owns the lock
     def claim(self, key: str, value: Any) -> bool: ...  # set only if absent (atomic)
-    def delete(self, key: str) -> None: ...
+    def delete_if(self, key: str, value: Any) -> None: ...  # delete only if it still holds `value` (atomic)
 
 
 class MemoryStore:
@@ -82,9 +82,11 @@ class MemoryStore:
             self._kv[key] = raw
             return True
 
-    def delete(self, key):
+    def delete_if(self, key, value):
+        raw = json.dumps(value)
         with self._mu:
-            self._kv.pop(key, None)
+            if self._kv.get(key) == raw:
+                del self._kv[key]
 
 
 class RedisStore:
@@ -126,8 +128,8 @@ class RedisStore:
     def claim(self, key, value):
         return bool(self.r.set(key, json.dumps(value), nx=True))
 
-    def delete(self, key):
-        self.r.delete(key)
+    def delete_if(self, key, value):
+        self.r.eval(self._RELEASE, 1, key, json.dumps(value))  # same compare-and-delete as lock release
 
 
 def store_from_env() -> Store:

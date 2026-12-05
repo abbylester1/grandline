@@ -103,7 +103,8 @@ def current_user(
                 and store.get(f"user_by_wallet:{ident.wallet_address}") != uid:
             raise HTTPException(409, "wallet already linked to another account")
         if user["wallet_address"]:
-            store.delete(f"user_by_wallet:{user['wallet_address']}")  # old wallet no longer maps to this user
+            store.delete_if(f"user_by_wallet:{user['wallet_address']}", uid)  # old wallet no longer maps to this user
         user["wallet_address"] = ident.wallet_address
+        user["ens_name"] = None  # was verified against the old wallet; must be re-linked
     store.set(f"user:{uid}", user)
     return user

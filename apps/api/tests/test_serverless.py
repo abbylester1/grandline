@@ -180,5 +180,7 @@ def test_wallet_change_frees_the_old_wallet():
     wallet["addr"] = "0xnew"
     assert c.post("/crews", json={"crew_name": "A2"}, headers=H("did:alice")).status_code == 201
     assert store.get("user_by_wallet:0xold") is None and store.get("user_by_wallet:0xnew") is not None
+    uid = store.get("user_by_wallet:0xnew")
+    assert store.get(f"user:{uid}")["ens_name"] is None
     wallet["addr"] = "0xold"  # freed, so another account may now link it
     assert c.post("/crews", json={"crew_name": "B"}, headers=H("did:bob")).status_code == 201
