@@ -1,0 +1,113 @@
+"""Privy authentication.
+
+Privy access tokens are ES256 JWTs: iss == "privy.io", aud == your Privy app id, sub == the user's DID.
+They carry no wallet. Wallets come from the signed *identity token* (linked_accounts claim), which must be enabled
+in the Privy dashboard. Source: docs.privy.io (access-tokens, identity-tokens). The verification key (PEM, SPKI)
+is copied from the Privy dashboard into PRIVY_VERIFICATION_KEY.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from typing import Protocol
+
+import jwt
+from fastapi import Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import User
+
+
+class AuthError(Exception):
+    pass
+
+
+@dataclass
+class Identity:
+    did: str
+    wallet_address: str | None
+
+
+class TokenVerifier(Protocol):
+    def verify(self, access_token: str, identity_token: str | None) -> Identity: ...
+
+
+class PrivyVerifier:
+    def __init__(self, app_id: str, verification_key_pem: str):
+        self.app_id = app_id
+        self.key = verification_key_pem.replace("\\n", "\n")
+
+    def _decode(self, token: str) -> dict:
+        try:
+            return jwt.decode(token, self.key, algorithms=["ES256"], audience=self.app_id, issuer="privy.io",
+                              options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+        except jwt.PyJWTError as exc:
+            raise AuthError(f"invalid token: {exc}") from exc
+
+    def verify(self, access_token: str, identity_token: str | None) -> Identity:
+        claims = self._decode(access_token)
+        wallet = None
+        if identity_token:
+            idc = self._decode(identity_token)
+            if idc["sub"] != claims["sub"]:
+                raise AuthError("identity token belongs to a different user")
+            try:
+                accounts = json.loads(idc.get("linked_accounts") or "[]")
+            except json.JSONDecodeError as exc:
+                raise AuthError("malformed linked_accounts") from exc
+            for a in accounts:
+                if a.get("type") == "wallet" and a.get("chain_type", "ethereum") == "ethereum" and a.get("address"):
+                    wallet = a["address"].lower()
+                    break
+        return Identity(did=claims["sub"], wallet_address=wallet)
+
+
+def privy_verifier_from_env() -> PrivyVerifier:
+    app_id, key = os.environ.get("PRIVY_APP_ID"), os.environ.get("PRIVY_VERIFICATION_KEY")
+    if not app_id or not key:
+        raise RuntimeError("PRIVY_APP_ID and PRIVY_VERIFICATION_KEY are required")
+    return PrivyVerifier(app_id, key)
+
+
+def get_db(request: Request):
+    # SQLite runs on one shared connection (StaticPool) for dev/tests; concurrent polling requests would
+    # corrupt each other's reads, so serialize them. Postgres uses a real pool and needs no lock.
+    lock = getattr(request.app.state, "db_lock", None)
+    if lock is not None:
+        lock.acquire()
+    try:
+        with request.app.state.session_factory() as s:
+            yield s
+    finally:
+        if lock is not None:
+            lock.release()
+
+
+def current_user(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    privy_id_token: str | None = Header(default=None),  # Privy's own header name: `privy-id-token`
+    x_privy_identity_token: str | None = Header(default=None),  # alias kept for tests/clients
+    db: Session = Depends(get_db),
+) -> User:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "missing bearer token")
+    try:
+        ident = request.app.state.verifier.verify(authorization[7:].strip(), privy_id_token or x_privy_identity_token)
+    except AuthError as exc:
+        raise HTTPException(401, str(exc))
+    user = db.scalar(select(User).where(User.privy_did == ident.did))
+    if ident.wallet_address:
+        owner = db.scalar(select(User).where(User.wallet_address == ident.wallet_address))
+        if owner is not None and owner.privy_did != ident.did:
+            raise HTTPException(409, "wallet already linked to another account")
+    if user is None:
+        user = User(privy_did=ident.did, wallet_address=ident.wallet_address)
+        db.add(user)
+    elif ident.wallet_address and user.wallet_address != ident.wallet_address:
+        user.wallet_address = ident.wallet_address
+    db.commit()
+    db.refresh(user)
+    return user
