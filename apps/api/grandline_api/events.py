@@ -42,6 +42,15 @@ def action_id(battle_id: int, crew_id: str, rnd: int) -> str:
     return f"b{battle_id}-{crew_id[:8]}-r{rnd}"
 
 
+def scrub(o):
+    """Redact every string in a stored record, at any depth (records stored before redaction existed)."""
+    if isinstance(o, dict):
+        return {k: scrub(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [scrub(v) for v in o]
+    return redact(o)
+
+
 def _summary(t: str, e: dict) -> str:
     return redact(_raw_summary(t, e))
 

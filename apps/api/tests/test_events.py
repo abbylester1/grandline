@@ -85,3 +85,8 @@ def test_configured_rpc_and_reason_redacted(monkeypatch):
     ev, _ = normalize_round(1, "crewcrewcrew", 3, [{"type": "HALTED", "reason": "rpc wss:/odd.host/KEY123 down"}],
                             None, 84532, None, datetime.now(timezone.utc))
     assert "KEY123" not in str(ev)
+
+
+def test_scrub_nested():
+    from grandline_api.events import scrub
+    assert "KEY" not in str(scrub({"a": [{"b": "see https://x.io/KEY"}], "n": 3}))
