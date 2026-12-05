@@ -9,5 +9,5 @@ contracts/lib
 contracts/out
 contracts/cache
 assets/brand-kit/generated-art
-.env
-.env.local
+.env*
+!.env.example
