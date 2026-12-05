@@ -67,7 +67,7 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
         </div>
       </header>
       <div className="gl-nav-box" aria-live="polite">
-        <div className="text-xs uppercase tracking-wider text-line">Last reconciled NAV</div>
+        <div className="text-xs uppercase tracking-wider text-line">Portfolio value · checked on-chain</div>
         <div key={portfolio?.nav ?? "none"} className="num gl-tick text-3xl">{fmtUsd(portfolio?.nav)}</div>
         <div className={`num ${ret == null ? "" : ret >= 0 ? "text-up-dark" : "text-down-dark"}`}>{fmtPct(ret)} net return
           {startNav != null && <span className="text-xs text-line"> · from {fmtUsd(startNav)}</span>}</div>

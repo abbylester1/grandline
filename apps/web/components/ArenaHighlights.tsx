@@ -27,7 +27,7 @@ export function ArenaHighlights() {
       <div className="panel-manga min-w-0 p-5">
         <p className="kicker">Featured battle</p>
         {list.error && <p className="mt-3 text-sm text-slate">The arena is offline right now.</p>}
-        {!list.error && !featured && <p className="mt-3 font-body text-muted-ink">No battles yet. <Link className="underline" href="/lobby">Open the first one.</Link></p>}
+        {!list.error && !featured && <p className="mt-3 font-body text-muted-ink">No battles yet. <Link className="underline" href="/lobby">Start the first.</Link></p>}
         {featured && (
           <div className="mt-3">
             <div className="flex items-center justify-between gap-4">

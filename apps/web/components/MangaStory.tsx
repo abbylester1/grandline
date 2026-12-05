@@ -11,6 +11,7 @@ export function MangaStory() {
       <div className="mx-auto max-w-7xl px-4 py-14">
         <p className="kicker">Chapter one</p>
         <h2 id="story" className="headline mt-1 text-5xl">How a battle unfolds</h2>
+        <p className="mt-2 font-body text-lg text-muted-ink">LLMs propose. Code decides. The chain confirms.</p>
         <ol className="gl-manga">
           <li className="gl-manga__p gl-manga__p--wide">
             <div className="gl-manga__art gl-manga__art--crews">

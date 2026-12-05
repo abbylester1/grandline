@@ -116,7 +116,7 @@ export default function Arena() {
           <p className="kicker">Battle complete</p>
           <div className="mt-2 flex items-center justify-center gap-4"><CrewEmblem side={side(crews.indexOf(winner))} className="h-20 w-20" label={winner.name} />
             <span className="stamp text-3xl">Winner: {winner.name}</span></div>
-          <p className="mt-2 text-center text-sm text-line">By reconciled net return; ties broken by lower drawdown. <Link className="gl-link" href={`/bounty/${b.id}`}>Bounty poster</Link></p>
+          <p className="mt-2 text-center text-sm text-line">Best net return wins. Tie? Smaller dip wins. <Link className="gl-link" href={`/bounty/${b.id}`}>Bounty poster</Link></p>
         </section>)}
 
       {live && crews.length === 2 && (
@@ -143,7 +143,7 @@ export default function Arena() {
             <div className="text-xs uppercase tracking-wider text-line">Net return by round · reconciled snapshots</div>
             <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={crews.map((c) => c.name)}
               crewIds={crews.map((c) => c.id)} actions={actions} onInspect={setOpen} />
-            <p className="mt-2 text-xs text-line">NAV marks WETH at the battle pool&apos;s price. On this thin testnet pool a crew&apos;s own buys move that price.</p>
+            <p className="mt-2 text-xs text-line">Priced at the pool&apos;s own rate. On a thin testnet pool, big buys move it.</p>
           </section>
           {crews[1] && <CrewStage crew={crews[1]} side="B" portfolio={P[1] ?? null} action={latestFor(crews[1].id)} startNav={P[1]?.start_nav}
             fresh={!!latestFor(crews[1].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
@@ -166,7 +166,7 @@ export default function Arena() {
         <div className="gl-tabpanel" role="tabpanel" id="battle-tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
           {tab === "timeline" && <Timeline events={feed.events} crews={crews} actions={actions} onInspect={setOpen} />}
           {tab === "transactions" && <TxHistory txs={txs.data} crews={crews} actions={actions} onInspect={setOpen} />}
-          {tab === "risk" && (risk.length === 0 ? <p className="p-3 text-line">No rejections, failures or halts.</p> : (
+          {tab === "risk" && (risk.length === 0 ? <p className="p-3 text-line">Clean sailing: nothing rejected or halted.</p> : (
             <ol className="gl-timeline">{risk.slice().reverse().map((e) => (
               <li key={e.event_id} className="gl-timeline__row"><span className="num text-xs text-line">R{e.round}</span><span className="gl-evidence">{e.type.replace("_", " ")}</span>
                 <span><b>{crews.find((c) => c.id === e.crew_id)?.name}</b><span className="block text-sm text-crimson">{e.summary}</span></span><span /></li>))}</ol>))}

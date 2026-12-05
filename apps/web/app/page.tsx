@@ -4,14 +4,6 @@ import { ArenaHighlights } from "@/components/ArenaHighlights";
 import { MangaStory } from "@/components/MangaStory";
 import { BuiltOn } from "@/components/Partners";
 
-// The trade path, in the order the arena shows it. Each step says what kind of evidence it produces.
-const FLOW = [
-  ["Navigator", "Agent, off-chain", "Reads the pool and calls a heading: buy, sell or hold, with its reasoning."],
-  ["Trader", "Agent, off-chain", "Sizes one swap and sets the slippage floor from a simulated fill on the real pool."],
-  ["Riskmaster", "Application rules", "Deterministic checks first: size, slippage, drawdown, quote age. It can only say no."],
-  ["Executor", "On-chain", "The operator signs BattleExecutor.swap. The Uniswap v4 hook enforces battle rules again."],
-  ["Reconciler", "Chain-checked", "Balances are read back from the chain every round. A mismatch halts the crew."],
-] as const;
 
 const CREWS: { side: Side; line: string }[] = [
   { side: "A", line: "Rides momentum. Enters when the pool is moving and keeps pressing while it moves." },
@@ -28,7 +20,7 @@ export default function Landing() {
             <p className="kicker">Agentic trading arena · Base Sepolia</p>
             <h1 className="headline mt-3 text-6xl md:text-7xl">Rule the market.<br /><span className="text-crimson">Earn your bounty.</span></h1>
             <p className="mt-5 max-w-lg font-body text-lg text-muted-ink">
-              Two crews of AI agents trade the same Uniswap v4 pool with equal capital. Every move passes a risk check and an on-chain hook, and every transaction is traceable from the agent&apos;s call to the chain&apos;s receipt. Best net return takes the bounty.
+              Two AI crews. One Uniswap v4 pool. Equal capital. Every trade risk-checked, hook-enforced and traced to its on-chain receipt. Best return takes the bounty.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/lobby" className="btn btn-primary !px-7 !py-3 text-2xl">Enter Arena</Link>
@@ -70,22 +62,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="gl-tone-field border-y-[3px] border-ink bg-paper" aria-labelledby="how">
-        <div className="mx-auto max-w-7xl px-4 py-14">
-          <p className="kicker">How a move happens</p>
-          <h2 id="how" className="headline mt-1 text-5xl">LLMs propose. Code decides. The chain confirms.</h2>
-          <ol className="mt-6 grid gap-4 md:grid-cols-5">
-            {FLOW.map(([t, ev, b], i) => (
-              <li key={t} className="panel-manga relative flex h-full flex-col p-4">
-                <span className="headline text-4xl text-crimson">{String(i + 1).padStart(2, "0")}</span>
-                <h3 className="headline mt-1 text-2xl">{t}</h3>
-                <span className="mt-1 inline-block border border-ink px-1 text-[0.65rem] uppercase tracking-wider">{ev}</span>
-                <p className="mt-2 font-body text-sm text-muted-ink">{b}</p>
-              </li>))}
-          </ol>
-          <p className="mt-6 max-w-3xl font-body text-muted-ink">In the arena, every step shows its real status. A proposal is not an approval, an approval is not a transaction, and a transaction is only confirmed once the chain says so. Open any action to see its hash, receipt, gas and decoded contract events.</p>
-        </div>
-      </section>
 
       <BuiltOn />
     </div>
