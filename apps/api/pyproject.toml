@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "fakeredis>=2.20"]
+dev = ["pytest>=8", "fakeredis[lua]>=2.20"]
 
 # The agent and integration code lives next to this app in the monorepo. Vercel must have
 # "Include source files outside of the Root Directory" enabled (the default for new projects).

@@ -104,7 +104,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     @contextmanager
     def battle_lock(s: Store, battle_id: int, wait: bool):
         key = f"lock:battle:{battle_id}"
-        if not s.acquire(key, LOCK_TTL):
+        token = s.acquire(key, LOCK_TTL)
+        if not token:
             if wait:
                 raise HTTPException(409, "battle is busy, retry")
             yield False
@@ -112,7 +113,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         try:
             yield True
         finally:
-            s.release(key)
+            s.release(key, token)
 
     def open_engine(s: Store, row: dict) -> Battle:
         d = saved_engine(s, row["id"])

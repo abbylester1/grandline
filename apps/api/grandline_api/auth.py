@@ -98,7 +98,12 @@ def current_user(
     else:
         user = store.get(f"user:{uid}")
     if ident.wallet_address and user["wallet_address"] != ident.wallet_address:
+        # Atomic claim: two accounts racing for one wallet cannot both win.
+        if not store.claim(f"user_by_wallet:{ident.wallet_address}", uid) \
+                and store.get(f"user_by_wallet:{ident.wallet_address}") != uid:
+            raise HTTPException(409, "wallet already linked to another account")
+        if user["wallet_address"]:
+            store.delete(f"user_by_wallet:{user['wallet_address']}")  # old wallet no longer maps to this user
         user["wallet_address"] = ident.wallet_address
-        store.set(f"user_by_wallet:{ident.wallet_address}", uid)
     store.set(f"user:{uid}", user)
     return user

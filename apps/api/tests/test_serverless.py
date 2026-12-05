@@ -99,10 +99,11 @@ def test_busy_battle_returns_409_for_writes_and_does_not_block_reads():
     (a,) = two_instances(store, clock, factory=lambda: ScriptedFactory([300, 0]))[:1]
     bid, _, _ = setup_battle(a)
     a.post(f"/battles/{bid}/start", headers=H("did:alice"))
-    assert store.acquire(f"lock:battle:{bid}", 60)
+    token = store.acquire(f"lock:battle:{bid}", 60)
+    assert token
     assert a.post(f"/battles/{bid}/rounds", headers=H("did:alice")).status_code == 409
     assert a.get(f"/battles/{bid}").status_code == 200
-    store.release(f"lock:battle:{bid}")
+    store.release(f"lock:battle:{bid}", token)
     assert a.post(f"/battles/{bid}/rounds", headers=H("did:alice")).status_code == 200
 
 
@@ -154,3 +155,30 @@ def test_start_refuses_when_executor_funding_differs_from_battle_capital():
     r = client.post(f"/battles/{bid}/start", headers=H("did:alice"))
     assert r.status_code == 409 and "battle expects" in r.json()["detail"]
     assert client.get(f"/battles/{bid}").json()["status"] == "CREWS_REGISTERED"
+
+
+@pytest.mark.parametrize("store", [MemoryStore(), RedisStore(fakeredis.FakeRedis(decode_responses=True))])
+def test_expired_lock_holder_cannot_release_the_new_owners_lock(store):
+    """protects: a request that outlived its lock TTL cannot unlock a battle another request now holds."""
+    stale = store.acquire("lock:x", 60)
+    store.release("lock:x", "not-" + stale)  # wrong token: no effect
+    assert store.acquire("lock:x", 60) is None
+    store.release("lock:x", stale)
+    assert store.acquire("lock:x", 60)
+
+
+def test_wallet_change_frees_the_old_wallet():
+    from grandline_api.auth import Identity
+    wallet = {"addr": "0xold"}
+
+    class Switching(FakeVerifier):
+        def verify(self, access_token, identity_token):
+            return Identity(did=super().verify(access_token, identity_token).did, wallet_address=wallet["addr"])
+    store = MemoryStore()
+    c = TestClient(create_app(Switching(), store, ScriptedFactory([0, 0]), clock=Clock()))
+    assert c.post("/crews", json={"crew_name": "A"}, headers=H("did:alice")).status_code == 201
+    wallet["addr"] = "0xnew"
+    assert c.post("/crews", json={"crew_name": "A2"}, headers=H("did:alice")).status_code == 201
+    assert store.get("user_by_wallet:0xold") is None and store.get("user_by_wallet:0xnew") is not None
+    wallet["addr"] = "0xold"  # freed, so another account may now link it
+    assert c.post("/crews", json={"crew_name": "B"}, headers=H("did:bob")).status_code == 201

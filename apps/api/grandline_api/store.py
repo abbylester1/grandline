@@ -10,6 +10,7 @@ import json
 import os
 import threading
 import time
+import uuid
 from typing import Any, Protocol
 
 
@@ -19,8 +20,10 @@ class Store(Protocol):
     def incr(self, key: str) -> int: ...
     def rpush(self, key: str, value: Any) -> None: ...
     def lrange(self, key: str) -> list: ...
-    def acquire(self, key: str, ttl_seconds: int) -> bool: ...
-    def release(self, key: str) -> None: ...
+    def acquire(self, key: str, ttl_seconds: int) -> str | None: ...  # owner token, or None if held
+    def release(self, key: str, token: str) -> None: ...  # no-op unless `token` still owns the lock
+    def claim(self, key: str, value: Any) -> bool: ...  # set only if absent (atomic)
+    def delete(self, key: str) -> None: ...
 
 
 class MemoryStore:
@@ -29,7 +32,7 @@ class MemoryStore:
     def __init__(self):
         self._kv: dict[str, str] = {}
         self._lists: dict[str, list[str]] = {}
-        self._locks: dict[str, float] = {}
+        self._locks: dict[str, tuple[float, str]] = {}
         self._mu = threading.Lock()
 
     def get(self, key):
@@ -60,14 +63,28 @@ class MemoryStore:
     def acquire(self, key, ttl_seconds):
         now = time.monotonic()
         with self._mu:
-            if self._locks.get(key, 0) > now:
+            if self._locks.get(key, (0, ""))[0] > now:
+                return None
+            token = uuid.uuid4().hex
+            self._locks[key] = (now + ttl_seconds, token)
+            return token
+
+    def release(self, key, token):
+        with self._mu:
+            if self._locks.get(key, (0, ""))[1] == token:
+                del self._locks[key]
+
+    def claim(self, key, value):
+        raw = json.dumps(value)
+        with self._mu:
+            if key in self._kv:
                 return False
-            self._locks[key] = now + ttl_seconds
+            self._kv[key] = raw
             return True
 
-    def release(self, key):
+    def delete(self, key):
         with self._mu:
-            self._locks.pop(key, None)
+            self._kv.pop(key, None)
 
 
 class RedisStore:
@@ -97,9 +114,19 @@ class RedisStore:
 
     def acquire(self, key, ttl_seconds):
         # The TTL frees the lock if a function times out while holding it.
-        return bool(self.r.set(key, "1", nx=True, ex=ttl_seconds))
+        token = uuid.uuid4().hex
+        return token if self.r.set(key, token, nx=True, ex=ttl_seconds) else None
 
-    def release(self, key):
+    # Compare-and-delete: a holder whose TTL lapsed must not free a lock someone else now owns.
+    _RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0"
+
+    def release(self, key, token):
+        self.r.eval(self._RELEASE, 1, key, token)
+
+    def claim(self, key, value):
+        return bool(self.r.set(key, json.dumps(value), nx=True))
+
+    def delete(self, key):
         self.r.delete(key)
 
 
