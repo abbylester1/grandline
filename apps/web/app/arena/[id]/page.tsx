@@ -11,6 +11,7 @@ import { groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/batt
 import { usePoll } from "@/lib/hooks";
 
 type Tab = "timeline" | "transactions" | "risk" | "economy";
+const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"]];
 const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
 
 export default function Arena() {
@@ -147,11 +148,20 @@ export default function Arena() {
         </div>)}
 
       <div className="gl-tabs-wrap">
-        <div role="tablist" aria-label="Battle activity" className="gl-tabs">
-          {([["timeline", "Action timeline"], ["transactions", `Transactions (${txs.data?.transactions.length ?? 0})`], ["risk", `Risk & failures (${risk.length})`], ["economy", "Agent economy"]] as const).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={tab === k ? "is-active" : ""}>{l}</button>))}
+        <div role="tablist" aria-label="Battle activity" className="gl-tabs" onKeyDown={(e) => {
+          // WAI-ARIA tabs: arrows move and select, Home/End jump; only the selected tab is in the Tab order.
+          const keys = TABS.map(([k]) => k), i = keys.indexOf(tab);
+          const next = e.key === "ArrowRight" ? (i + 1) % keys.length : e.key === "ArrowLeft" ? (i - 1 + keys.length) % keys.length
+            : e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : -1;
+          if (next < 0) return;
+          e.preventDefault(); setTab(keys[next]); document.getElementById(`tab-${keys[next]}`)?.focus();
+        }}>
+          {TABS.map(([k, l]) => (
+            <button key={k} id={`tab-${k}`} role="tab" type="button" aria-selected={tab === k} aria-controls="battle-tabpanel" tabIndex={tab === k ? 0 : -1}
+              onClick={() => setTab(k)} className={tab === k ? "is-active" : ""}>
+              {l}{k === "transactions" ? ` (${txs.data?.transactions.length ?? 0})` : k === "risk" ? ` (${risk.length})` : ""}</button>))}
         </div>
-        <div className="gl-tabpanel" role="tabpanel">
+        <div className="gl-tabpanel" role="tabpanel" id="battle-tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
           {tab === "timeline" && <Timeline events={feed.events} crews={crews} actions={actions} onInspect={setOpen} />}
           {tab === "transactions" && <TxHistory txs={txs.data} crews={crews} actions={actions} onInspect={setOpen} />}
           {tab === "risk" && (risk.length === 0 ? <p className="p-3 text-line">No rejections, failures or halts.</p> : (

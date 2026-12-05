@@ -3,7 +3,7 @@ import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Role, type Side 
 /** Manga layer: one agent as an ink panel with its character art. */
 export function AgentCard({ role, side, status, compact = false }: { role: Role; side: Side; status?: string; compact?: boolean }) {
   return (
-    <figure className={`panel overflow-hidden ${compact ? "" : "shadow-[4px_4px_0_#151515]"}`}>
+    <figure className={`panel overflow-hidden ${compact ? "" : "shadow-[4px_4px_0_var(--gl-ink)]"}`}>
       <Character role={role} side={side} className="w-full" />
       <figcaption className={`border-t-2 border-ink ${compact ? "px-2 py-1" : "p-3"}`}>
         {!compact && <p className="font-body text-sm text-muted-ink">{ROLE_INFO[role].line}</p>}

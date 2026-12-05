@@ -1,4 +1,5 @@
 "use client";
+// Raw colours on purpose: this SVG is serialized and rasterized to PNG, where CSS variables do not resolve.
 import type { Side } from "./Brand";
 
 export type PosterData = {

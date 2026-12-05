@@ -72,7 +72,7 @@ export default function CaptainPage() {
               <thead className="text-xs uppercase text-slate"><tr><th className="p-2">Battle</th><th>Crew</th><th>Status</th><th>Return</th><th className="pr-2 text-right">Result</th></tr></thead>
               <tbody>{H.map((h) => (
                 <tr key={h.battle.id} className="border-t border-line">
-                  <td className="p-2"><Link className="underline" href={h.battle.status === "COMPLETED" ? `/bounty/${h.battle.id}` : `/arena/${h.battle.id}`}>#{h.battle.id}</Link></td>
+                  <td className="p-2"><Link className="inline-block min-h-6 min-w-6 px-1 py-1 underline" href={h.battle.status === "COMPLETED" ? `/bounty/${h.battle.id}` : `/arena/${h.battle.id}`}>#{h.battle.id}</Link></td>
                   <td className="font-ui">{h.crewName}</td><td>{h.battle.status}</td><td>{fmtPct(h.ret)}</td>
                   <td className="pr-2 text-right">{h.battle.status !== "COMPLETED" ? "-" : h.won ? <span className="text-crimson">WON · {bountyOf(h.ret).toLocaleString("en-US")}</span> : "lost"}</td>
                 </tr>))}</tbody>

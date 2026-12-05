@@ -1,7 +1,8 @@
 "use client";
 import type { Portfolio } from "@/lib/api";
 
-// Red Tide / Blue Horizon, lightened for the dark arena surface (contrast >= 4.5:1 on #1E1C1A).
+// Red Tide / Blue Horizon, lightened for the dark arena surface (contrast >= 4.5:1 on --gl-panel-dark).
+// Hex mirrors of --gl-crimson-on-dark / --gl-horizon-on-dark: SVG attributes do not resolve CSS var().
 const COLORS = ["#E0605A", "#7FA9D6"];
 
 /** NAV (net return %) over rounds for each crew. Hand-rolled SVG: no chart library needed. */

@@ -2,6 +2,7 @@
 // palette only (ink, parchment, crimson, gold, Blue Horizon blue). Listed as a placeholder in docs/v2/ASSET-MANIFEST.md
 // until `arena-establishing-wide` artwork exists. Decorative: no prices, names or data are drawn into it.
 export function HeroScene({ className = "" }: { className?: string }) {
+  // Kit token values as hex: SVG presentation attributes (fill=, stroke=) do not resolve CSS var().
   const ink = "#151515", paper = "#FFFDF8", parch = "#F3EBDD", crimson = "#A92B2B", gold = "#C59B50", blue = "#1F4E79", line = "#CFC4B2";
   return (
     <svg viewBox="0 0 800 520" className={`gl-hero-scene ${className}`} role="img" aria-label="Two crews' ships cross at sea in front of an island under a setting sun">

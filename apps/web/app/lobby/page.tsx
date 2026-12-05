@@ -13,6 +13,7 @@ export default function Lobby() {
   const list = usePoll(() => api<BattleSummary[]>("/battles"), 4000);
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const [err, setErr] = useState<string | null>(null);
+  const [pick, setPick] = useState<Record<number, string>>({});
   const [f, setF] = useState({ capital: 10000, duration: 600, maxTrade: 2000, pool: "WETH/USDC-3000" });
 
   async function create() {
@@ -51,10 +52,14 @@ export default function Lobby() {
               </div>
               <Link href={b.status === "COMPLETED" ? `/bounty/${b.id}` : `/arena/${b.id}`} className="btn btn-ghost !py-1 text-sm">{b.status === "COMPLETED" ? "Result" : "Watch"}</Link>
               {b.status === "CREATED" && crews.length > 0 && (
-                <select className="border-2 border-ink bg-paper p-1 text-sm" defaultValue="" onChange={(e) => e.target.value && join(b.id, e.target.value)} aria-label={`Join battle ${b.id}`}>
-                  <option value="">Join with…</option>
-                  {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                // Choosing a crew only selects it; joining is a separate, explicit press (arrow keys change a closed select).
+                <span className="flex items-center gap-2">
+                  <select className="border-2 border-ink bg-paper p-1 text-sm" value={pick[b.id] ?? ""} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })} aria-label={`Crew to join battle ${b.id} with`}>
+                    <option value="">Choose crew…</option>
+                    {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button type="button" className="btn btn-primary !py-1 text-sm" disabled={!pick[b.id]} onClick={() => join(b.id, pick[b.id])}>Join</button>
+                </span>
               )}
             </div>
           ))}
