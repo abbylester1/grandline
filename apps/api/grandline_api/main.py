@@ -209,7 +209,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         if found:
             st = found[0]
             evs = st.get("events", [])
-            kinds = {"navigator": ("SIGNAL", "AGENT_ERROR"), "trader": ("PROPOSAL", "NO_TRADE"),
+            kinds = {"navigator": ("SIGNAL", "AGENT_ERROR"), "trader": ("PROPOSAL", "NO_TRADE", "EXECUTION_FAILED"),
                      "riskmaster": ("APPROVED", "REJECTED", "BLOCKED_AT_EXECUTOR")}
             for role, ks in kinds.items():
                 hit = [e for e in evs if e["type"] in ks]

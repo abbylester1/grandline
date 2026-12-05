@@ -12,6 +12,7 @@ from typing import Callable, Protocol
 
 from grandline.battle import Battle
 from grandline.graph import UNIT, CrewDeps, CrewRunner, initial_state
+from grandline.onchain import OnchainExecutor, OnchainQuotes
 from grandline.mocks import MockExecutor, MockLLM, MockMarketData, MockQuoteProvider
 from grandline.schemas import BattleRules
 
@@ -39,6 +40,8 @@ class MockEngineFactory:
             quotes = MockQuoteProvider(market, clock)
             executor = (self.executor(rules.battle_id, cid) if self.executor
                         else MockExecutor(quotes, chain_balances=dict(starting)))
+            if isinstance(executor, OnchainExecutor):  # real pool: quote what the swap will actually return
+                quotes = OnchainQuotes(executor, executor.onchain_battle_id or rules.battle_id, quotes, clock)
             deps = CrewDeps(rules=rules, llm=self.llm(clock) if self.llm else MockLLM(clock=clock), market=market, quotes=quotes,
                             executor=executor, clock=clock)
             runner = CrewRunner(deps, initial_state(rules.battle_id, cid, dict(starting), prices))

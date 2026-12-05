@@ -115,3 +115,18 @@ def test_send_retries_when_another_instance_took_the_nonce(stack):
     res = ex.execute(proposal(1), int(stack["BATTLE_ID"]), "A")
     assert res.status == ExecutionStatus.CONFIRMED, res.error
     assert calls.count("eth_sendRawTransaction") == 2
+
+
+def test_simulated_quote_matches_real_output_and_falls_back_on_revert(stack):
+    from grandline.onchain import OnchainQuotes
+    ex, bid = executor(stack), int(stack["BATTLE_ID"])
+
+    class Spot:
+        def quote(self, *a):
+            return "spot"
+    from datetime import datetime, timezone
+    q = OnchainQuotes(ex, bid, Spot(), lambda: datetime.now(timezone.utc))
+    quoted = q.quote("USDC", "WETH", 50 * UNIT).amount_out
+    res = ex.execute(proposal(50, min_out=quoted), bid, "A")  # floor = exact quote, still fills
+    assert res.status == ExecutionStatus.CONFIRMED and res.amount_out == quoted
+    assert OnchainQuotes(ex, 999, Spot(), lambda: None).quote("USDC", "WETH", UNIT) == "spot"

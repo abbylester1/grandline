@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import httpx
 from eth_account import Account
 
-from .schemas import ExecutionResult, ExecutionStatus, TradeProposal
+from .schemas import ExecutionResult, ExecutionStatus, Quote, TradeProposal
 
 SWAP = "0xb43aa260"  # swap((address,address,uint24,int24,address),bool,uint256,uint256,uint256)
 BALANCE_OF = "0x70a08231"  # balanceOf(address)
@@ -102,6 +102,14 @@ class OnchainExecutor:
         return SWAP + "".join([_addr(k.currency0), _addr(k.currency1), _word(k.fee), _word(k.tick_spacing),
                                _addr(k.hooks), _word(int(zero_for_one)), _word(amount_in), _word(min_out), _word(battle_id)])
 
+    def simulate_out(self, token_in: str, amount_in: int, battle_id: int) -> int:
+        """Exact pool output (fee and price impact included) via eth_call of the swap with no floor. Internal units."""
+        zero_for_one = self.tokens[token_in].address.lower() == self.pool.currency0.lower()
+        token_out = next(s for s in self.tokens if s != token_in)
+        data = self.calldata(zero_for_one, self._to_chain(token_in, amount_in), 0, battle_id)
+        raw = self.rpc("eth_call", {"from": self.operator, "to": self.executor, "data": data}, "latest")
+        return self._to_internal(token_out, int(raw, 16))
+
     def execute(self, proposal: TradeProposal, battle_id: int, crew_id: str) -> ExecutionResult:
         base = dict(token_in=proposal.token_in, token_out=proposal.token_out)
         tin, tout = self.tokens[proposal.token_in], self.tokens[proposal.token_out]
@@ -187,3 +195,18 @@ class OnchainExecutor:
                        int(e.get("GRANDLINE_TICK_SPACING", "60")), e["GRANDLINE_HOOK_ADDRESS"])
         return cls(Rpc(e["GRANDLINE_RPC_URL"], http), int(e.get("GRANDLINE_CHAIN_ID", "84532")),
                    e["GRANDLINE_OPERATOR_KEY"], executor_address, pool, tokens, onchain_battle_id=onchain_battle_id)
+
+
+class OnchainQuotes:
+    """Quotes from a simulated swap on the real pool; the spot-price quote is the fallback when the simulation
+    reverts (e.g. a trade over the hook's cap, which the Riskmaster then rejects with a clear reason)."""
+
+    def __init__(self, executor: OnchainExecutor, battle_id: int, fallback, clock):
+        self.executor, self.battle_id, self.fallback, self.clock = executor, battle_id, fallback, clock
+
+    def quote(self, token_in: str, token_out: str, amount_in: int) -> Quote:
+        try:
+            out = self.executor.simulate_out(token_in, amount_in, self.battle_id)
+        except RpcError:
+            return self.fallback.quote(token_in, token_out, amount_in)
+        return Quote(token_in=token_in, token_out=token_out, amount_in=amount_in, amount_out=out, timestamp=self.clock())
