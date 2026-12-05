@@ -198,15 +198,22 @@ class OnchainExecutor:
 
 
 class OnchainQuotes:
-    """Quotes from a simulated swap on the real pool; the spot-price quote is the fallback when the simulation
-    reverts (e.g. a trade over the hook's cap, which the Riskmaster then rejects with a clear reason)."""
+    """Quotes from a simulated swap on the real pool, checked against the independent spot quote (`fallback`).
+    The simulation follows a pool someone may have just pushed; if it is more than `max_deviation` worse than spot,
+    the spot quote is used instead, so its stricter floor makes the swap fail in simulation (no gas, no fill).
+    The spot quote is also used when the simulation reverts (e.g. over the hook's cap; the Riskmaster rejects it)."""
 
-    def __init__(self, executor: OnchainExecutor, battle_id: int, fallback, clock):
+    # Fee plus price impact on the thin test pool is ~5% for 1 USDC; 10% leaves room for that but not for a big push.
+    def __init__(self, executor: OnchainExecutor, battle_id: int, fallback, clock, max_deviation: float = 0.10):
         self.executor, self.battle_id, self.fallback, self.clock = executor, battle_id, fallback, clock
+        self.max_deviation = max_deviation
 
     def quote(self, token_in: str, token_out: str, amount_in: int) -> Quote:
+        spot = self.fallback.quote(token_in, token_out, amount_in)
         try:
             out = self.executor.simulate_out(token_in, amount_in, self.battle_id)
         except RpcError:
-            return self.fallback.quote(token_in, token_out, amount_in)
+            return spot
+        if out < spot.amount_out * (1 - self.max_deviation):
+            return spot
         return Quote(token_in=token_in, token_out=token_out, amount_in=amount_in, amount_out=out, timestamp=self.clock())

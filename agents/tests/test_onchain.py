@@ -122,11 +122,17 @@ def test_simulated_quote_matches_real_output_and_falls_back_on_revert(stack):
     ex, bid = executor(stack), int(stack["BATTLE_ID"])
 
     class Spot:
+        def __init__(self, out=0):
+            self.amount_out = out
+
         def quote(self, *a):
-            return "spot"
+            return self
     from datetime import datetime, timezone
     q = OnchainQuotes(ex, bid, Spot(), lambda: datetime.now(timezone.utc))
     quoted = q.quote("USDC", "WETH", 50 * UNIT).amount_out
     res = ex.execute(proposal(50, min_out=quoted), bid, "A")  # floor = exact quote, still fills
     assert res.status == ExecutionStatus.CONFIRMED and res.amount_out == quoted
-    assert OnchainQuotes(ex, 999, Spot(), lambda: None).quote("USDC", "WETH", UNIT) == "spot"
+    spot = Spot()
+    assert OnchainQuotes(ex, 999, spot, lambda: None).quote("USDC", "WETH", UNIT) is spot  # simulation reverts
+    far = Spot(out=10**30)  # spot far above what the pool gives: pool looks manipulated, keep the strict floor
+    assert OnchainQuotes(ex, bid, far, lambda: None).quote("USDC", "WETH", UNIT) is far
