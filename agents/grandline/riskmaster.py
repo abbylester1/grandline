@@ -7,6 +7,7 @@ from .llm_io import AgentOutputError, call_validated
 from .schemas import BattleRules, Decision, Portfolio, Quote, RiskDecision, TradeProposal
 from .validator import Violation, validate_proposal
 
+# The prompt asks for a qualitative review only. Hard limits are enforced in code, not by this prompt.
 INSTRUCTIONS = (
     "You are the Riskmaster. Deterministic limits have ALREADY passed. Give a qualitative review only. "
     "Return JSON: decision (APPROVE|REJECT), reason, approved_amount (digits). You may reject; you cannot override limits."
@@ -22,6 +23,7 @@ def run_riskmaster(llm: LLMClient, proposal: TradeProposal, rules: BattleRules, 
         reason = "; ".join(f"{v.code}: {v.detail}" for v in violations)
         return RiskDecision(decision=Decision.REJECT, reason=reason[:1000], approved_amount="0"), violations
 
+    # Only reached when every deterministic rule passed. A failure to get a valid answer rejects the trade.
     try:
         review = call_validated(llm, "riskmaster", INSTRUCTIONS,
                                 {"amount_in": proposal.amount_in, "proposal": proposal.model_dump(mode="json")},
