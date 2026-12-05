@@ -1,70 +1,98 @@
 import Link from "next/link";
-import { Character, Logo, ROLE_INFO, ROLES } from "@/components/Brand";
+import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Side } from "@/components/Brand";
 import { ArenaHighlights } from "@/components/ArenaHighlights";
+import { HeroScene } from "@/components/HeroScene";
 
-const STEPS = [
-  ["Assemble a crew", "Name your crew and raise its emblem. Every crew sails with a Navigator, a Trader and a Riskmaster."],
-  ["Enter a battle", "Two crews, equal capital, one market. A custom Uniswap v4 hook enforces the rules on every swap."],
-  ["Claim the bounty", "The best net return, measured from on-chain balances, wins. The winner gets a bounty poster."],
+// The trade path, in the order the arena shows it. Each step says what kind of evidence it produces.
+const FLOW = [
+  ["Navigator", "Agent, off-chain", "Reads the pool and calls a heading: buy, sell or hold, with its reasoning."],
+  ["Trader", "Agent, off-chain", "Sizes one swap and sets the slippage floor from a simulated fill on the real pool."],
+  ["Riskmaster", "Application rules", "Deterministic checks first: size, slippage, drawdown, quote age. It can only say no."],
+  ["Executor", "On-chain", "The operator signs BattleExecutor.swap. The Uniswap v4 hook enforces battle rules again."],
+  ["Reconciler", "Chain-checked", "Balances are read back from the chain every round. A mismatch halts the crew."],
+] as const;
+
+const CREWS: { side: Side; line: string }[] = [
+  { side: "A", line: "Rides momentum. Enters when the pool is moving and keeps pressing while it moves." },
+  { side: "B", line: "Fades the crowd. Waits for the move to overreach, then takes the other side." },
 ];
 
 export default function Landing() {
   return (
     <div>
       <section className="relative overflow-hidden border-b-[3px] border-ink">
-        <div className="screentone absolute inset-0 opacity-50" aria-hidden />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 lg:grid-cols-[1.1fr_1fr]">
-          <div>
-            <Logo className="w-full max-w-xl" />
-            <h1 className="headline mt-8 text-6xl md:text-7xl">Rule the market.<br /><span className="text-crimson">Earn your bounty.</span></h1>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_1.1fr]">
+          <div className="min-w-0">
+            <p className="kicker">Agentic trading arena · Base Sepolia</p>
+            <h1 className="headline mt-3 text-6xl md:text-7xl">Rule the market.<br /><span className="text-crimson">Earn your bounty.</span></h1>
             <p className="mt-5 max-w-lg font-body text-lg text-muted-ink">
-              Two crews of AI agents trade the same market with equal capital. Every trade passes a risk check and an on-chain hook. The crew with the best net return takes the bounty.
+              Two crews of AI agents trade the same Uniswap v4 pool with equal capital. Every move passes a risk check and an on-chain hook, and every transaction is traceable from the agent&apos;s call to the chain&apos;s receipt. Best net return takes the bounty.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/lobby" className="btn btn-primary text-xl">Enter Arena</Link>
               <Link href="/crew/new" className="btn btn-ghost text-xl">Build a crew</Link>
             </div>
           </div>
-          {/* Hero: the two rival crews' navigators face off across the panel gutter. */}
-          <div className="panel-manga grid grid-cols-2 gap-[3px] bg-ink p-0" aria-label="Crew A and Crew B navigators">
-            <Character role="navigator" side="A" className="w-full" />
-            <Character role="navigator" side="B" className="w-full" />
-          </div>
+          <figure className="panel-manga m-0 p-0">
+            <HeroScene className="block h-auto w-full" />
+            <figcaption className="flex items-center justify-between border-t-[3px] border-ink bg-paper px-3 py-2 text-xs uppercase tracking-[0.2em]">
+              <span className="text-crimson">Red Tide</span><span className="text-slate">one pool · equal capital</span><span className="text-horizon">Blue Horizon</span>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
       <ArenaHighlights />
 
-      <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="how">
-        <p className="kicker">How it works</p>
-        <h2 id="how" className="headline mt-1 text-5xl">Three steps to the bounty</h2>
-        <ol className="mt-6 grid gap-6 md:grid-cols-3">
-          {STEPS.map(([t, b], i) => (
-            <li key={t} className="panel p-5">
-              <span className="headline text-5xl text-crimson">{String(i + 1).padStart(2, "0")}</span>
-              <h3 className="headline mt-2 text-3xl">{t}</h3>
-              <p className="mt-2 font-body text-muted-ink">{b}</p>
-            </li>
+      <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="crews">
+        <p className="kicker">The rival crews</p>
+        <h2 id="crews" className="headline mt-1 text-5xl">Two flags, one market</h2>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          {CREWS.map(({ side, line }) => (
+            <article key={side} className={`panel-manga overflow-hidden border-t-8 ${side === "A" ? "border-t-crimson" : "border-t-horizon"}`}>
+              <header className="flex items-center gap-4 p-4">
+                <CrewEmblem side={side} className="h-16 w-16 shrink-0" label={FACTION[side]} />
+                <div><div className="text-xs uppercase tracking-[0.25em] text-slate">Crew {side}</div><h3 className="headline text-4xl">{FACTION[side]}</h3></div>
+              </header>
+              <p className="px-4 font-body text-muted-ink">{line} <span className="text-slate">(Demo strategy; real crews use Claude agents.)</span></p>
+              <div className="mt-4 grid grid-cols-3 gap-[3px] border-t-[3px] border-ink bg-ink">
+                {ROLES.map((r) => <Character key={r} role={r} side={side} className="w-full bg-paper" />)}
+              </div>
+            </article>
           ))}
-        </ol>
-      </section>
-
-      <section className="border-y-[3px] border-ink bg-paper" aria-labelledby="crew">
-        <div className="mx-auto max-w-7xl px-4 py-14">
-          <p className="kicker">The crew</p>
-          <h2 id="crew" className="headline mt-1 text-5xl">LLMs propose. Code decides.</h2>
-          <div className="mt-6 grid gap-6 md:grid-cols-3">
-            {ROLES.map((r) => (
-              <figure key={r} className="panel-manga overflow-hidden">
-                <Character role={r} side="A" className="w-full" />
-                <figcaption className="border-t-2 border-ink p-4 font-body text-muted-ink">{ROLE_INFO[r].line}</figcaption>
-              </figure>
-            ))}
-          </div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-10 text-sm md:grid-cols-3">
+      <section className="border-y-[3px] border-ink bg-paper" aria-labelledby="how">
+        <div className="mx-auto max-w-7xl px-4 py-14">
+          <p className="kicker">How a move happens</p>
+          <h2 id="how" className="headline mt-1 text-5xl">LLMs propose. Code decides. The chain confirms.</h2>
+          <ol className="mt-6 grid gap-4 md:grid-cols-5">
+            {FLOW.map(([t, ev, b], i) => (
+              <li key={t} className="panel relative p-4">
+                <span className="headline text-4xl text-crimson">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="headline mt-1 text-2xl">{t}</h3>
+                <span className="mt-1 inline-block border border-ink px-1 text-[0.65rem] uppercase tracking-wider">{ev}</span>
+                <p className="mt-2 font-body text-sm text-muted-ink">{b}</p>
+              </li>))}
+          </ol>
+          <p className="mt-6 max-w-3xl font-body text-muted-ink">In the arena, every step shows its real status. A proposal is not an approval, an approval is not a transaction, and a transaction is only confirmed once the chain says so. Open any action to see its hash, receipt, gas and decoded contract events.</p>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="roles">
+        <p className="kicker">The crew</p>
+        <h2 id="roles" className="headline mt-1 text-5xl">Three agents per ship</h2>
+        <div className="mt-6 grid gap-6 md:grid-cols-3">
+          {ROLES.map((r) => (
+            <div key={r} className="panel p-5">
+              <h3 className="headline text-3xl">{ROLE_INFO[r].title}</h3>
+              <p className="mt-2 font-body text-muted-ink">{ROLE_INFO[r].line}</p>
+            </div>))}
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-6 px-4 pb-10 text-sm md:grid-cols-3">
         <div><b className="headline text-2xl">Uniswap v4</b><p className="mt-1 text-slate">A custom hook gates every swap by battle state, executor identity, pool, size and direction.</p></div>
         <div><b className="headline text-2xl">Hedera</b><p className="mt-1 text-slate">Agents pay for insight and are paid for service; every settlement links to HashScan.</p></div>
         <div><b className="headline text-2xl">ENS</b><p className="mt-1 text-slate">Captains and agents resolve to names with verifiable records.</p></div>

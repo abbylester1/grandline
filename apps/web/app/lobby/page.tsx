@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CrewEmblem, sideOf } from "@/components/Brand";
 import { api, fmtUnits, type BattleSummary, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
@@ -35,15 +36,18 @@ export default function Lobby() {
         <p className="kicker">Arena</p>
         <h1 className="headline mt-1 text-6xl">Battle lobby</h1>
         {err && <p className="mt-3 border-2 border-crimson bg-paper p-2 text-crimson" role="alert">{err}</p>}
-        {list.error && <p className="mt-3 text-crimson">API unreachable: {list.error}</p>}
+        {list.error && <p className="gl-alert mt-3" role="alert">The arena API is unreachable ({list.error}). Retrying.</p>}
+        {!list.data && !list.error && <p className="mt-4 text-slate" aria-busy="true">Loading battles…</p>}
         <div className="mt-4 space-y-3">
           {list.data?.length === 0 && <p className="text-slate">No battles yet. Create the first one.</p>}
           {list.data?.map((b) => (
             <div key={b.id} className="panel flex flex-wrap items-center gap-4 p-4">
               <div className="num text-lg">#{b.id}</div>
-              <div className="flex-1">
-                <div>{b.crew_details.map((c) => c.name).join("  vs  ") || "Waiting for crews"}</div>
-                <div className="num text-xs text-slate">{b.status} · {fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {b.crew_details.length === 0 ? <span className="text-slate">Waiting for crews</span> : b.crew_details.map((c, i) => (
+                  <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline text-crimson">VS</span>}
+                    <CrewEmblem side={sideOf(c.emblem)} className="h-8 w-8" label={c.name} /><span className="truncate font-body">{c.name}</span></span>))}
+                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
               </div>
               <Link href={b.status === "COMPLETED" ? `/bounty/${b.id}` : `/arena/${b.id}`} className="btn btn-ghost !py-1 text-sm">{b.status === "COMPLETED" ? "Result" : "Watch"}</Link>
               {b.status === "CREATED" && crews.length > 0 && (
@@ -65,6 +69,7 @@ export default function Lobby() {
             ))}
             <label className="block">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
             <button className="btn btn-primary w-full" onClick={create}>Create</button>
+            <p className="text-xs text-slate">On a deployment with on-chain execution, a battle also needs an on-chain battle, funded executor contracts and an admin mapping before it can start; otherwise Start is refused with the reason.</p>
             {crews.length === 0 && <p className="text-slate">You need a crew to join: <Link className="underline" href="/crew/new">build one</Link>.</p>}
           </div>
         )}

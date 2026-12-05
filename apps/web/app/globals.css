@@ -1,4 +1,7 @@
 @import "../brand/brand-tokens.css";
+/* Kit V2 override and battle motion, scoped under .gl-app (set on <body>), imported after the tokens. */
+@import "../brand/grandline-frontend-override.css";
+@import "../brand/BATTLE-MOTION-TOKENS.css";
 
 @tailwind base;
 @tailwind components;
@@ -39,3 +42,94 @@ body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gl-gold); outline-offset: 2px; }
 .field { width: 100%; border: 2px solid var(--gl-ink); background: var(--gl-paper); padding: .5rem; }
+
+/* ================= V2 battle experience ================= */
+.arena-dark .btn-ghost { background: transparent; color: var(--gl-paper); border-color: var(--gl-line); }
+.arena-dark .btn-ghost:hover:not(:disabled) { background: var(--gl-paper); color: var(--gl-ink); }
+.gl-link { text-decoration: underline; text-underline-offset: 3px; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.arena-dark .gl-link { color: #9DBFE3; }
+.gl-alert { border: 2px solid var(--gl-crimson); background: var(--gl-paper); color: var(--gl-crimson); padding: .5rem .75rem; margin-bottom: .75rem; }
+.gl-skeleton { background: linear-gradient(90deg, #2a2725 25%, #353130 50%, #2a2725 75%); background-size: 200% 100%; animation: gl-shimmer 1.4s infinite; border-radius: 4px; }
+@keyframes gl-shimmer { to { background-position: -200% 0; } }
+
+.gl-battle-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
+.gl-battle-head > div:nth-child(2) { flex: 1 1 320px; min-width: 0; }
+.gl-timer { margin-left: auto; border: 2px solid var(--gl-line); padding: .2rem .75rem; font-size: 1.4rem; }
+.gl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; border: 1px solid var(--gl-muted-ink); padding: .5rem; margin-bottom: .75rem; font-size: .85rem; color: var(--gl-line); }
+
+.gl-badge { display: inline-block; font-family: var(--font-numeric), monospace; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: .1rem .45rem; border: 1px solid currentColor; }
+.gl-tone-neutral { color: var(--gl-line); }
+.gl-tone-pending { color: var(--gl-gold); }
+.gl-tone-good { color: #6FCF97; }
+.gl-tone-bad { color: #E0605A; }
+.gl-evidence { display: inline-block; font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; padding: 0 .35rem; border: 1px dashed var(--gl-line); color: var(--gl-line); white-space: nowrap; }
+[data-evidence="onchain"] .gl-evidence, .gl-evidence:where(:is([data-evidence="onchain"] *)) { border-style: solid; color: #9DBFE3; border-color: #9DBFE3; }
+[data-evidence="application"] .gl-evidence { border-style: solid; }
+
+.gl-intro { border: 1px solid var(--gl-muted-ink); background: #1E1C1A; padding: 1.25rem; margin-bottom: 1rem; text-align: center; }
+.gl-stage { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1180px) { .gl-stage { grid-template-columns: 340px minmax(0, 1fr) 340px; } }
+.gl-center { border: 1px solid var(--gl-muted-ink); background: #1E1C1A; padding: 1rem; height: fit-content; }
+.gl-crew-zone { border: 1px solid var(--gl-muted-ink); background: #1E1C1A; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
+.gl-crew-zone--a { border-top: 4px solid #E0605A; }
+.gl-crew-zone--b { border-top: 4px solid #7FA9D6; }
+.gl-crew-zone__head { display: flex; align-items: center; gap: .75rem; }
+.gl-crew-zone__faction { font-size: .7rem; text-transform: uppercase; letter-spacing: .25em; color: var(--gl-line); }
+.gl-nav-box { border: 1px solid var(--gl-muted-ink); padding: .75rem; }
+.gl-halt { margin-top: .5rem; border: 1px solid #E0605A; color: #E0605A; padding: .35rem .5rem; font-size: .8rem; }
+.gl-banner { border-left: 3px solid var(--gl-gold); padding: .5rem .75rem; background: #262321; }
+
+.gl-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; list-style: none; padding: 0; margin: 0; }
+.gl-flow__step { display: grid; justify-items: center; gap: .15rem; border: 1px solid var(--gl-muted-ink); padding: .35rem .2rem; text-align: center; min-width: 0; }
+.gl-flow__step[data-active="true"] { border-color: var(--gl-gold); background: #2b2724; }
+.gl-flow__art { width: 100%; max-width: 64px; height: auto; aspect-ratio: 400 / 480; object-fit: cover; object-position: top; }
+.gl-flow__exec { aspect-ratio: 1; padding: .4rem; background: var(--gl-paper); border-radius: 50%; }
+.gl-flow__name { font-family: var(--font-display), Impact, sans-serif; letter-spacing: .06em; font-size: .9rem; }
+.gl-flow__status { font-size: .62rem; color: var(--gl-line); overflow-wrap: anywhere; line-height: 1.2; }
+
+.gl-tabs-wrap { margin-top: 1rem; border: 1px solid var(--gl-muted-ink); background: #1E1C1A; }
+.gl-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--gl-muted-ink); }
+.gl-tabs button { padding: .55rem 1rem; font-family: var(--font-display), Impact, sans-serif; font-size: 1.05rem; letter-spacing: .06em; white-space: nowrap; color: var(--gl-line); }
+.gl-tabs button.is-active { background: var(--gl-paper); color: var(--gl-ink); }
+.gl-tabpanel { max-height: 32rem; overflow: auto; }
+.gl-select { margin-left: .35rem; background: transparent; border: 1px solid var(--gl-line); color: inherit; padding: .1rem .3rem; }
+.gl-select option { color: var(--gl-ink); }
+.gl-timeline { list-style: none; margin: 0; padding: 0 .75rem .75rem; }
+.gl-timeline__row { display: grid; grid-template-columns: 8.5rem 9rem minmax(0, 1fr) auto; gap: .5rem .75rem; align-items: start; padding: .5rem 0; border-top: 1px solid #ffffff14; }
+@media (max-width: 720px) { .gl-timeline__row { grid-template-columns: 1fr auto; } .gl-timeline__row > :nth-child(3) { grid-column: 1 / -1; } }
+
+.gl-table { width: 100%; text-align: left; font-size: .85rem; border-collapse: collapse; }
+.gl-table th { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gl-line); padding: .5rem; }
+.gl-table td { padding: .5rem; border-top: 1px solid #ffffff14; white-space: nowrap; }
+
+.gl-drawer { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; }
+.gl-drawer__scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .55); border: 0; }
+.gl-drawer__panel { position: relative; width: min(640px, 100%); height: 100%; overflow-y: auto; background: var(--gl-paper); color: var(--gl-ink); padding: 1.25rem; border-left: 3px solid var(--gl-ink); }
+.gl-drawer__panel .text-line { color: var(--gl-slate); }
+.gl-drawer__panel .btn-ghost { background: var(--gl-paper); color: var(--gl-ink); border-color: var(--gl-ink); }
+.gl-drawer__panel .gl-link { color: #1F4E79; }
+.gl-drawer__panel .gl-evidence { color: var(--gl-slate); border-color: var(--gl-slate); }
+.gl-drawer__panel .gl-tone-neutral { color: var(--gl-slate); }
+.gl-drawer__panel .gl-tone-pending { color: #8A6420; }
+.gl-drawer__panel .gl-tone-good { color: #1F7A4A; }
+.gl-drawer__panel .gl-tone-bad { color: var(--gl-crimson); }
+.gl-h3 { font-family: var(--font-display), Impact, sans-serif; font-size: 1.35rem; letter-spacing: .05em; margin-top: 1.1rem; border-bottom: 2px solid var(--gl-ink); display: flex; gap: .5rem; align-items: center; }
+.gl-kv { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--gl-line); font-size: .85rem; }
+.gl-kv dt { color: var(--gl-slate); }
+.gl-kv dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .gl-kv { grid-template-columns: 1fr; gap: 0; } }
+.gl-lifecycle, .gl-logs { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; font-size: .9rem; }
+.gl-lifecycle li { border-left: 3px solid var(--gl-line); padding-left: .6rem; }
+.gl-copy { font-size: .7rem; border: 1px solid currentColor; padding: 0 .35rem; text-transform: uppercase; }
+
+/* No status depends on motion; reduced motion removes it entirely. */
+@media (prefers-reduced-motion: reduce) {
+  .gl-skeleton, .gl-battle-panel-enter, .gl-event-confirmed, .gl-event-rejected, .gl-battle-reveal, .gl-hero-scene * { animation: none !important; transition: none !important; }
+}
+
+/* Landing hero: slow ambient motion only (no data, nothing implied). Off under reduced motion (rule above). */
+.gl-hero-ship--a { animation: gl-bob 6s ease-in-out infinite; transform-box: fill-box; }
+.gl-hero-ship--b { animation: gl-bob 7.5s ease-in-out infinite reverse; transform-box: fill-box; }
+.gl-hero-waves { animation: gl-drift 14s linear infinite; }
+@keyframes gl-bob { 50% { translate: 0 4px; rotate: .6deg; } }
+@keyframes gl-drift { to { translate: -100px 0; } }

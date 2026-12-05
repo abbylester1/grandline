@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${editorial.variable} ${ui.variable} ${numeric.variable}`}>
-      <body className="flex min-h-screen flex-col">
+      <body className="gl-app flex min-h-screen flex-col">
         <AuthProviders>
           <Nav />
           <main className="flex-1">{children}</main>

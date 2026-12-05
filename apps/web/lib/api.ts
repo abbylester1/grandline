@@ -38,7 +38,32 @@ export type Leaderboard = { status: BattleStatus; winner: string | null; ranking
 export type Economy = { revenue_tinybar: string; cost_tinybar: string; net_tinybar: string; entries: { agent: string; direction: "REVENUE" | "COST"; amount_tinybar: string; hashscan_url: string | null; purpose: string }[] };
 export type Me = { id: number; wallet_address: string | null; ens_name: string | null; display_name: string | null; crews: { id: string; name: string; emblem: string | null }[] };
 
-export const fmtUsd = (n: number | null | undefined) => (n == null ? "-" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
+// ---- action feed and transactions (GET /battles/{id}/events, /transactions) ----
+export type EvidenceClass = "offchain_agent" | "application" | "onchain";
+export type BattleEvent = {
+  event_id: string; battle_id: number; crew_id: string | null; action_id: string; round: number | null;
+  type: string; evidence_class: EvidenceClass; occurred_at: string; summary: string; payload: Record<string, unknown>;
+  agent_proposal_id?: string; execution_id?: string; transaction_hash?: string; chain_id?: number;
+};
+export type EventPage = { events: BattleEvent[]; next: number; server_time: string };
+export type TxState = "prepared" | "submitted" | "pending" | "included" | "confirmed" | "reverted" | "dropped" | "reorged" | "simulated";
+export type DecodedLog = { name: string; address: string; log_index: number; [k: string]: unknown };
+export type TxRecord = {
+  execution_id: string; action_id: string; agent_proposal_id: string; battle_id: number; crew_id: string; round: number;
+  chain_id: number; executor_address: string | null; tx_hash: string | null; submitted_at: string; state: TxState; settled: boolean;
+  confirmations?: number; checked_at?: string; check_error?: string; engine_result: "confirmed" | "failed"; engine_error: string | null;
+  proposal: { token_in: string; token_out: string; amount_in: string; minimum_amount_out: string; slippage_bps: number } | null;
+  fill: { token_in: string; token_out: string; amount_in: string; amount_out: string } | null;
+  block_number?: number; block_hash?: string; transaction_index?: number; from_?: string; to?: string;
+  gas_used?: number; effective_gas_price?: string; gas_cost_wei?: string; logs?: DecodedLog[]; onchain_execution_id?: string;
+};
+export type TxList = { chain_id: number; mode: "mock" | "onchain"; confirmations_required: number; explorer_tx: string;
+  hook_address: string | null; pool_id: string | null; onchain_battle_id: number | null;
+  tokens: { symbol: string; address: string | null; decimals: number }[]; transactions: TxRecord[] };
+
+export const NETWORKS: Record<number, string> = { 84532: "Base Sepolia", 31337: "Local Anvil" };
+
+export const fmtUsd =(n: number | null | undefined) => (n == null ? "-" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
 export const fmtPct = (n: number | null | undefined) => (n == null ? "-" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
 export const fmtUnits = (s: string | undefined, dp = 2) => (s == null ? "-" : (Number(BigInt(s) * 10_000n / UNIT) / 10_000).toLocaleString("en-US", { maximumFractionDigits: dp }));
 export const short = (s: string | null | undefined, n = 6) => (s ? (s.length > 2 * n + 2 ? `${s.slice(0, n + 2)}…${s.slice(-4)}` : s) : "-");

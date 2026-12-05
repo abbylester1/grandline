@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-live-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/web", "run", "dev"],
+      "env": { "DEV_API_PROXY": "https://grandline-api.vercel.app", "NEXT_PUBLIC_API_URL": "http://localhost:3000/api-proxy" },
+      "port": 3000
+    }
+  ]
+}

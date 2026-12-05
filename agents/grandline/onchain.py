@@ -23,6 +23,21 @@ EXECUTED_TOPIC = "0x068b8b0118e8f5bbfd65cc5a00f677031f0e998fa52a199caddef2aba799
 INTERNAL_DECIMALS = 18
 
 
+TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"  # Transfer(address,address,uint256)
+
+
+def _transferred(receipt: dict, token: str, frm: str | None = None, to: str | None = None) -> int:
+    """Sum of `token` Transfer logs in a receipt from `frm` and/or to `to`."""
+    total = 0
+    for l in receipt["logs"]:
+        t = l["topics"]
+        if l["address"].lower() != token.lower() or len(t) != 3 or t[0].lower() != TRANSFER_TOPIC:
+            continue
+        if (frm is None or int(t[1], 16) == int(frm, 16)) and (to is None or int(t[2], 16) == int(to, 16)):
+            total += int(l["data"], 16)
+    return total
+
+
 def _word(v: int) -> str:
     return (v % 2**256).to_bytes(32, "big").hex()  # two's complement covers negative int24 tick spacing
 
@@ -141,8 +156,10 @@ class OnchainExecutor:
                     and l["topics"][0].lower() == EXECUTED_TOPIC), None)
         if log is None:
             raise RuntimeError(f"swap {tx_hash} succeeded but emitted no Executed event")
-        words = bytes.fromhex(log["data"].removeprefix("0x"))
-        spent, got = int.from_bytes(words[32:64], "big"), int.from_bytes(words[64:96], "big")
+        # Executed.amountIn is the *requested* input; a swap that runs out of pool liquidity takes less. The ERC20
+        # transfers out of and into the executor are what actually moved, so the books follow them.
+        spent = _transferred(receipt, tin.address, frm=self.executor)
+        got = _transferred(receipt, tout.address, to=self.executor)
         # Gas is paid by the operator account, not from the crew's capital, so it does not reduce crew NAV.
         return ExecutionResult(status=ExecutionStatus.CONFIRMED, tx_hash=tx_hash,
                                amount_in=self._to_internal(proposal.token_in, spent),

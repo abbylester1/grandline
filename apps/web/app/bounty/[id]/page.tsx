@@ -12,8 +12,15 @@ export default function Bounty() {
   const battle = usePoll(() => api<Battle>(`/battles/${id}`), 0, [id]);
   const board = usePoll(() => api<Leaderboard>(`/battles/${id}/leaderboard`), 0, [id]);
   const b = battle.data, r = board.data?.result;
-  if (!b || !board.data) return <p className="p-10">Loading…</p>;
-  if (!r || !r.winner) return <p className="p-10">This battle has no settled result yet. <Link className="underline" href={`/arena/${id}`}>Back to the arena</Link></p>;
+  if (battle.error && !b) return <p className="gl-alert m-10" role="alert">Could not load battle #{id}: {battle.error}</p>;
+  if (!b || !board.data) return <p className="p-10" aria-busy="true">Loading…</p>;
+  if (!r || !r.winner) return (
+    <div className="mx-auto max-w-3xl px-4 py-14 text-center">
+      <p className="kicker">Battle #{id} · {b.status}</p>
+      <h1 className="headline mt-1 text-6xl">No bounty yet</h1>
+      <p className="mt-3 font-body text-muted-ink">The poster is issued only after the battle is settled: final reconciliation against on-chain balances, one shared valuation, then the winner.</p>
+      <div className="mt-6 flex justify-center gap-3"><Link className="btn btn-primary" href={`/arena/${id}`}>Back to the arena</Link></div>
+    </div>);
   const win = b.crew_details.find((c) => c.id === r.winner)!;
   const lose = b.crew_details.find((c) => c.id !== r.winner);
   const wr = r.crews[win.id];
@@ -38,7 +45,7 @@ export default function Bounty() {
         {mock && <p className="mt-4 border-2 border-crimson p-2 text-sm text-crimson">Simulated result from the mock execution engine. The poster says so.</p>}
         <div className="mt-6 flex gap-3">
           <button className="btn btn-primary" onClick={() => downloadPng("poster", `grandline-bounty-${b.id}.png`)}>Download PNG</button>
-          <Link className="btn btn-ghost" href={`/arena/${b.id}`}>Back to arena</Link>
+          <Link className="btn btn-ghost" href={`/arena/${b.id}`}>Arena and transactions</Link>
         </div>
       </div>
     </div>

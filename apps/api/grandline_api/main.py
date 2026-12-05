@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -17,9 +19,13 @@ from grandline_ens.reader import EnsReader, discover_agent, verify_captain
 
 from .auth import TokenVerifier, current_user, get_store
 from .engine import EngineFactory, MockEngineFactory, dump_engine, load_engine
+from .events import lifecycle, normalize_round
+from .txwatch import refresh
 from .store import MemoryStore, Store
 
 ROLES = ("navigator", "trader", "riskmaster")
+# Action feed format version; bumping it rebuilds every battle's feed from engine state on its next save.
+FEED = "v2"
 LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed request cannot hold a battle forever
 
 
@@ -125,13 +131,26 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         """Save the engine, and record new trades/proposals since the last save (marks make this idempotent)."""
         prev = saved_engine(s, row["id"]) or {}
         marks = prev.get("marks", {})
+        # Separate marker for the action feed, so battles saved before the feed existed backfill on their next save.
+        fmarks = prev.get(f"feed_marks_{FEED}", {})
         for cid, c in eng.crews.items():
             events = c.runner.state().get("events", [])
             new = events[marks.get(cid, 0):]
             marks[cid] = len(events)
+            fnew = events[fmarks.get(cid, 0):]
+            fmarks[cid] = len(events)
             by_round: dict[int, dict] = {}
             for e in new:
                 by_round.setdefault(e["round"], {})[e["type"]] = e
+            snaps = {x["round"]: x for x in c.snapshots}
+            for rnd in sorted({e["round"] for e in fnew}):
+                evs, txs = normalize_round(row["id"], cid, rnd, [e for e in fnew if e["round"] == rnd], snaps.get(rnd),
+                                           row["chain_id"], chain_meta()["executors"].get(cid), app.state.clock())
+                for e in evs:
+                    s.rpush(f"battle_events:{FEED}:{row['id']}", e)
+                for t in txs:
+                    s.set(f"battle_tx:{FEED}:{row['id']}:{t['execution_id']}", t)
+                    s.rpush(f"battle_txids:{FEED}:{row['id']}", t["execution_id"])
             for rnd, ev in by_round.items():
                 if "PROPOSAL" in ev:
                     decision = ev.get("APPROVED") or ev.get("REJECTED") or {}
@@ -146,7 +165,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                         "tx_hash": t["tx_hash"], "battle_id": row["id"], "round": rnd, "token_in": t["token_in"],
                         "token_out": t["token_out"], "amount_in": t["amount_in"], "amount_out": t["amount_out"],
                         "gas_cost": t["gas_cost"], "status": "CONFIRMED", "timestamp": app.state.clock().isoformat()})
-        s.set(f"engine:{row['id']}", {"engine": dump_engine(eng), "marks": marks})
+        s.set(f"engine:{row['id']}", {"engine": dump_engine(eng), "marks": marks, f"feed_marks_{FEED}": fmarks})
 
     def due_rounds(row: dict, done: int) -> int:
         start, end = datetime.fromisoformat(row["start_time"]), datetime.fromisoformat(row["end_time"])
@@ -284,6 +303,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                     raise HTTPException(409, f"crew {cid} executor holds {have}, battle expects {want}")
             eng.start()
             row["status"] = "ACTIVE"
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_started", "Battle started", now,
+                                                            {"end_time": row["end_time"]}))
             save_engine(s, row, eng)
             s.set(f"battle:{battle_id}", row)
         return {"id": battle_id, "status": row["status"], "end_time": row["end_time"]}
@@ -313,6 +334,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                 raise HTTPException(409, str(exc))
             save_engine(s, row, eng)
             row["status"] = "SETTLING"
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_settling", "Trading closed; settling", app.state.clock()))
             s.set(f"battle:{battle_id}", row)
         return {"id": battle_id, "status": row["status"]}
 
@@ -337,6 +359,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                                        for k, v in res.crews.items()}}
             for bc in row["crews"]:
                 bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_completed", "Final valuation done; winner decided",
+                                                            app.state.clock(), {"winner": res.winner}))
             s.set(f"battle:{battle_id}", row)
         return row["result"]
 
@@ -374,6 +398,55 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                 "starting_capital": row["starting_capital"], "start_time": row["start_time"], "end_time": row["end_time"],
                 "rules": row["risk_configuration"], "crews": [bc["crew_id"] for bc in row["crews"]],
                 "winner": row["winner_crew_id"]}
+
+    def chain_meta() -> dict:
+        e = os.environ
+        return {"executors": json.loads(e.get("GRANDLINE_EXECUTORS", "{}")),
+                "onchain_battles": json.loads(e.get("GRANDLINE_ONCHAIN_BATTLES", "{}")),
+                "hook": e.get("GRANDLINE_HOOK_ADDRESS"), "pool_id": e.get("GRANDLINE_POOL_ID"),
+                "rpc": e.get("GRANDLINE_RPC_URL"), "confirmations": int(e.get("GRANDLINE_CONFIRMATIONS", "3")),
+                "explorer_tx": e.get("GRANDLINE_EXPLORER_TX_URL", "https://sepolia.basescan.org/tx/"),
+                "tokens": [{"symbol": e.get(f"GRANDLINE_TOKEN{i}", d), "address": e.get(f"GRANDLINE_TOKEN{i}_ADDRESS"),
+                            "decimals": int(e.get(f"GRANDLINE_DECIMALS{i}", dd))} for i, d, dd in ((0, "USDC", "6"), (1, "WETH", "18"))],
+                "symbols": {a.lower(): sym for a, sym in ((e.get("GRANDLINE_TOKEN0_ADDRESS"), e.get("GRANDLINE_TOKEN0", "USDC")),
+                                                         (e.get("GRANDLINE_TOKEN1_ADDRESS"), e.get("GRANDLINE_TOKEN1", "WETH"))) if a}}
+
+    @app.get("/battles/{battle_id}/events")
+    def battle_events(battle_id: int, after: int = 0, s: Store = Depends(get_store)):
+        """Append-only feed. `after` is the count already seen, so a poller never gets an event twice."""
+        row = battle_or_404(s, battle_id)
+        advance(s, row)
+        evs = s.lrange(f"battle_events:{FEED}:{battle_id}")
+        return {"events": evs[after:], "next": len(evs), "server_time": app.state.clock().isoformat()}
+
+    @app.get("/battles/{battle_id}/transactions")
+    def battle_transactions(battle_id: int, s: Store = Depends(get_store)):
+        """Every execution attempt, rechecked against the chain on read until it is settled."""
+        row = battle_or_404(s, battle_id)
+        meta = chain_meta()
+        onchain = execution_mode() == "onchain" and meta["rpc"]
+        rpc = None
+        if onchain:
+            from grandline.onchain import Rpc
+            rpc = Rpc(meta["rpc"])
+        out, now = [], app.state.clock()
+        for xid in s.lrange(f"battle_txids:{FEED}:{battle_id}"):
+            key = f"battle_tx:{FEED}:{battle_id}:{xid}"
+            rec = s.get(key)
+            if rec is None:
+                continue
+            if not onchain:
+                rec = {**rec, "state": "simulated", "settled": True}
+            elif not rec.get("settled"):
+                try:
+                    rec = refresh(rpc, rec, now, meta["confirmations"], 600, meta["symbols"])
+                    s.set(key, rec)
+                except Exception as exc:  # RPC down: say so; keep the last known state
+                    rec = {**rec, "check_error": f"chain unreachable: {exc}"[:200]}
+            out.append(rec)
+        return {"chain_id": row["chain_id"], "mode": execution_mode(), "confirmations_required": meta["confirmations"],
+                "explorer_tx": meta["explorer_tx"], "hook_address": meta["hook"], "pool_id": meta["pool_id"],
+                "onchain_battle_id": meta["onchain_battles"].get(str(battle_id)), "tokens": meta["tokens"], "transactions": out}
 
     @app.get("/battles/{battle_id}/leaderboard")
     def leaderboard(battle_id: int, s: Store = Depends(get_store)):
