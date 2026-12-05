@@ -1,4 +1,5 @@
 // Original abstract captain silhouette. Placeholder art until real character sheets exist (docs/PENDING.md A11).
+// `box` lets a parent SVG (the poster) position this as a nested <svg> without extra wrappers.
 export function CaptainArt({ className = "", tint = "#151515", box }: { className?: string; tint?: string; box?: { x: number; y: number; width: number; height: number } }) {
   return (
     <svg viewBox="0 0 200 260" className={className} {...(box ?? {})} role="img" aria-label="Captain silhouette">
