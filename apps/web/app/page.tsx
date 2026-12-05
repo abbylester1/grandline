@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Side } from "@/components/Brand";
 import { ArenaHighlights } from "@/components/ArenaHighlights";
+import { MangaStory } from "@/components/MangaStory";
 
 // The trade path, in the order the arena shows it. Each step says what kind of evidence it produces.
 const FLOW = [
@@ -44,6 +45,7 @@ export default function Landing() {
         </div>
       </section>
 
+      <MangaStory />
       <ArenaHighlights />
 
       <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="crews">

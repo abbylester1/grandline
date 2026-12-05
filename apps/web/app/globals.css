@@ -264,3 +264,56 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 .gl-tabs button:hover { color: var(--gl-paper); background: var(--gl-panel-dark-3); }
 .gl-tabs button.is-active { background: linear-gradient(var(--gl-paper), color-mix(in srgb, var(--gl-gold) 25%, var(--gl-paper))); border-color: var(--gl-gold); }
 @media (prefers-reduced-motion: reduce) { .gl-marker--pending { animation: none; } .gl-marker { transition: none; } }
+/* Narrow screens: rounds sit ~5px apart, so markers shrink and grow on hover/focus. */
+@media (max-width: 639px) {
+  .gl-marker { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 1.5px; box-shadow: 0 0 4px 1px color-mix(in srgb, var(--gl-gold) 70%, transparent); }
+  .gl-marker:hover, .gl-marker:focus-visible { transform: scale(1.8); z-index: 1; }
+}
+
+/* Completion burst: ink rays behind DON! when an action confirms. */
+.gl-burst { position: absolute; top: -2.2rem; right: -1rem; width: 7rem; height: 7rem; z-index: 1; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(var(--gl-gold) 0 4deg, transparent 4deg 16deg);
+  mask: radial-gradient(circle, transparent 28%, #000 30%, #000 60%, transparent 62%); animation: gl-burst .9s var(--gl-ease-out) both; }
+@keyframes gl-burst { 0% { opacity: 0; scale: .3; rotate: -20deg; } 30% { opacity: 1; } 100% { opacity: 0; scale: 1.25; rotate: 10deg; } }
+@media (prefers-reduced-motion: reduce) { .gl-burst { display: none; } }
+
+/* Transaction panel: story strip first, technical detail folded below. */
+.gl-story-strip { position: relative; margin-top: 1rem; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 4px 4px 0 var(--gl-ink); padding: .75rem; }
+.gl-story-strip__head { font-family: var(--font-display), Impact, sans-serif; font-size: 1.35rem; letter-spacing: .03em; padding-right: 6rem; }
+.gl-story-strip ol { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.gl-story-strip li { display: grid; justify-items: center; gap: .15rem; text-align: center; font-size: .75rem; line-height: 1.2; overflow-wrap: anywhere; animation: gl-step-in .45s var(--gl-ease-out) both; }
+.gl-story-strip li b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; letter-spacing: .05em; font-size: .9rem; }
+.gl-story-strip li[data-state="wait"] { opacity: .45; }
+.gl-story-strip li[data-state="no"] .gl-story-strip__art { filter: grayscale(1); outline-color: var(--gl-crimson); }
+.gl-story-strip li[data-state="no"] span { color: var(--gl-crimson); font-weight: 700; }
+.gl-story-strip__art { width: 100%; max-width: 72px; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
+@keyframes gl-step-in { from { opacity: 0; translate: 0 8px; } }
+.gl-detail-stamp { position: absolute; top: .5rem; right: .6rem; font-size: 1.1rem; padding: .1rem .5rem; animation-delay: .5s; }
+.gl-detail-stamp--good { color: var(--gl-good-ink); border-color: var(--gl-good-ink); }
+.gl-more { margin-top: .9rem; border-top: 2px solid var(--gl-ink); }
+.gl-more > summary { cursor: pointer; font-family: var(--font-display), Impact, sans-serif; font-size: 1.2rem; letter-spacing: .05em; padding: .4rem 0; display: flex; gap: .5rem; align-items: center; }
+.gl-more > summary::after { content: "+"; margin-left: auto; }
+.gl-more[open] > summary::after { content: "−"; }
+@media (prefers-reduced-motion: reduce) { .gl-story-strip li, .gl-detail-stamp { animation: none !important; } }
+
+/* Landing manga page: irregular panel grid, ink gutters, reveal on scroll where supported. */
+.gl-manga { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: .6rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gl-manga__p { position: relative; overflow: hidden; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 5px 5px 0 var(--gl-ink); min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; }
+.gl-manga__p:nth-child(even) { rotate: .4deg; } .gl-manga__p:nth-child(3n) { rotate: -.5deg; }
+.gl-manga__p--wide { grid-column: span 2; }
+.gl-manga__p--tall { grid-row: span 2; }
+.gl-manga__p--crews { justify-content: center; gap: 1rem; padding-top: 1.5rem; background-image: repeating-conic-gradient(from 0deg at 50% 45%, color-mix(in srgb, var(--gl-ink) 10%, transparent) 0deg .8deg, transparent .8deg 8deg); }
+.gl-manga__p > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.gl-manga__cap { position: relative; margin: 0; background: var(--gl-paper); border-top: 3px solid var(--gl-ink); padding: .5rem .7rem; font-size: .9rem; }
+.gl-manga__cap b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; color: var(--gl-crimson); margin-right: .25rem; }
+.gl-manga__bubble { position: absolute; top: .6rem; right: .6rem; max-width: 70%; font-size: .85rem; margin: 0; }
+.gl-manga__sfx { position: absolute; top: 1rem; right: .8rem; font-family: var(--font-display), Impact, sans-serif; font-size: 4rem; line-height: 1; color: var(--gl-crimson); -webkit-text-stroke: 3px var(--gl-paper); paint-order: stroke fill; rotate: -10deg; }
+.gl-manga__stamp { position: absolute; top: 1rem; right: 1rem; font-size: 1.6rem; background: var(--gl-paper); }
+.gl-manga__next { margin-top: 2rem; text-align: center; }
+.gl-manga__next span { display: inline-block; animation: gl-bob 1.6s ease-in-out infinite; }
+@supports (animation-timeline: view()) {
+  .gl-manga__p { animation: gl-panel-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  @keyframes gl-panel-in { from { opacity: 0; clip-path: inset(0 0 100% 0); translate: 0 24px; } to { opacity: 1; clip-path: inset(0); translate: 0 0; } }
+}
+@media (max-width: 767px) { .gl-manga { grid-template-columns: 1fr; } .gl-manga__p--wide, .gl-manga__p--tall { grid-column: auto; grid-row: auto; } .gl-manga__p--tall { min-height: 22rem; } }
+@media (prefers-reduced-motion: reduce) { .gl-manga__p, .gl-manga__next span { animation: none !important; } }

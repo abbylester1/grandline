@@ -182,7 +182,8 @@ export default function Arena() {
               </div>); })}</div>)}
         </div>
       </div>
-      {openLive && <ActionDetail action={openLive} txs={txs.data} crewName={crews.find((c) => c.id === openLive.crewId)?.name ?? ""} onClose={() => setOpen(null)} />}
+      {openLive && <ActionDetail action={openLive} txs={txs.data} crewName={crews.find((c) => c.id === openLive.crewId)?.name ?? ""}
+        side={side(Math.max(0, crews.findIndex((c) => c.id === openLive.crewId)))} onClose={() => setOpen(null)} />}
     </div></div>
   );
 }

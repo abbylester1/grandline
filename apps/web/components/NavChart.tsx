@@ -27,7 +27,8 @@ export function NavChart({ series, labels, crewIds = [], actions = [], onInspect
   const marks = actions.flatMap((a) => {
     const i = crewIds.indexOf(a.crewId), snap = series[i]?.snapshots.find((p) => p.round === a.round);
     return a.tx && snap ? [{ a, i, x: sx(snap.round) / W * 100, y: sy(snap.net_return_pct) / H * 100 }] : [];
-  });
+  // Crew B sits a hair right so same-round markers of both crews never stack exactly.
+  }).map((m) => (m.i ? { ...m, x: m.x + 0.8 } : m));
   return (
     <div>
       <div className="relative">

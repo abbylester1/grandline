@@ -2,10 +2,13 @@
 import { Character, CrewEmblem, Emblem, FACTION, type Role, type Side } from "../Brand";
 import { fmtPct, fmtUsd, type CrewDetail, type Portfolio } from "@/lib/api";
 import { STAGE, type ActionView } from "@/lib/battle";
+import { useEffect } from "react";
+import { play, type Sfx } from "@/lib/sfx";
 import { StatusBadge } from "./shared";
 
 // Decorative onomatopoeia for events that just arrived; status text carries the meaning.
 const SFX: Record<string, string> = { good: "DON!", bad: "NO!", pending: "SWOOSH" };
+const SOUND: Record<string, Sfx> = { good: "don", bad: "no", pending: "swoosh" };
 
 const FLOW: { key: "navigator" | "trader" | "riskmaster" | "executor"; label: string }[] = [
   { key: "navigator", label: "Navigator" }, { key: "trader", label: "Trader" }, { key: "riskmaster", label: "Riskmaster" }, { key: "executor", label: "Executor" }];
@@ -51,6 +54,9 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
   const stage = action?.stage ?? "idle";
   const motion = !fresh ? "" : STAGE[stage].tone === "good" ? "gl-event-confirmed" : STAGE[stage].tone === "bad" ? "gl-event-rejected" : "gl-battle-panel-enter";
   const latest = action?.events.at(-1);
+  const tone = STAGE[stage].tone;
+  // Sound only for a fresh event, once per event (sounds stay off unless the user enables them).
+  useEffect(() => { if (fresh && SOUND[tone]) play(SOUND[tone]); }, [fresh, latest?.event_id, tone]);
   return (
     <section className={`gl-crew-zone gl-crew-zone--${side.toLowerCase()}`} aria-label={`Crew ${side}: ${crew.name}`}>
       <header className="gl-crew-zone__head">
@@ -69,6 +75,7 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
         {portfolio?.halted && <div className="gl-halt" role="status">Halted: balances did not reconcile with the chain. No further trades until an operator reconciles.</div>}
       </div>
       <div key={latest?.event_id ?? "none"} className={`gl-banner relative ${motion}`} role="status">
+        {fresh && tone === "good" && <span className="gl-burst" aria-hidden />}
         {fresh && SFX[STAGE[stage].tone] && <span className={`gl-sfx gl-sfx--${STAGE[stage].tone}`} aria-hidden>{stage === "halted" ? "HALT!" : SFX[STAGE[stage].tone]}</span>}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge stage={stage} />
