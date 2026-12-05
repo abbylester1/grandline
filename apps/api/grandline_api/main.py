@@ -19,13 +19,13 @@ from grandline_ens.reader import EnsReader, discover_agent, verify_captain
 
 from .auth import TokenVerifier, current_user, get_store
 from .engine import EngineFactory, MockEngineFactory, dump_engine, load_engine
-from .events import lifecycle, normalize_round
+from .events import lifecycle, normalize_round, redact
 from .txwatch import refresh
 from .store import MemoryStore, Store
 
 ROLES = ("navigator", "trader", "riskmaster")
 # Action feed format version; bumping it rebuilds every battle's feed from engine state on its next save.
-FEED = "v4"
+FEED = "v3"
 LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed request cannot hold a battle forever
 
 
@@ -417,7 +417,10 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         row = battle_or_404(s, battle_id)
         advance(s, row)
         evs = s.lrange(f"battle_events:{FEED}:{battle_id}")
-        return {"events": evs[after:], "next": len(evs), "server_time": app.state.clock().isoformat()}
+        # Redact on read too: covers events stored before redaction existed.
+        clean = [{**e, "summary": redact(e.get("summary")),
+                  "payload": {k: redact(v) for k, v in (e.get("payload") or {}).items()}} for e in evs[after:]]
+        return {"events": clean, "next": len(evs), "server_time": app.state.clock().isoformat()}
 
     @app.get("/battles/{battle_id}/transactions")
     def battle_transactions(battle_id: int, s: Store = Depends(get_store)):
@@ -443,7 +446,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                     s.set(key, rec)
                 except Exception as exc:  # RPC down: say so; keep the last known state
                     rec = {**rec, "check_error": f"chain unreachable: {type(exc).__name__}"}
-            out.append(rec)
+            out.append({**rec, "engine_error": redact(rec.get("engine_error"))})
         return {"chain_id": row["chain_id"], "mode": execution_mode(), "confirmations_required": meta["confirmations"],
                 "explorer_tx": meta["explorer_tx"], "hook_address": meta["hook"], "pool_id": meta["pool_id"],
                 "onchain_battle_id": meta["onchain_battles"].get(str(battle_id)), "tokens": meta["tokens"], "transactions": out}
