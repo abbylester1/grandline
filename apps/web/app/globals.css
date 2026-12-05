@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { background: #F3EBDD; color: #151515; }
+body { font-family: Georgia, 'Times New Roman', serif; }
+/* Financial data never uses display or serif type */
+.num { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.screentone { background-image: radial-gradient(#15151530 1px, transparent 1.2px); background-size: 6px 6px; }
+.panel { background: #FFFDF8; border: 2px solid #151515; }
+.btn { font-family: Impact, 'Arial Narrow Bold', sans-serif; letter-spacing: .06em; text-transform: uppercase; border: 2px solid #151515; padding: .55rem 1.1rem; }
+.btn-primary { background: #A92B2B; color: #FFFDF8; }
+.btn-primary:hover:not(:disabled) { background: #151515; }
+.btn-ghost { background: #FFFDF8; }
+.btn-ghost:hover:not(:disabled) { background: #151515; color: #FFFDF8; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
