@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Side } from "@/components/Brand";
 import { ArenaHighlights } from "@/components/ArenaHighlights";
-import { HeroScene } from "@/components/HeroScene";
 
 // The trade path, in the order the arena shows it. Each step says what kind of evidence it produces.
 const FLOW = [
@@ -35,7 +34,9 @@ export default function Landing() {
             </div>
           </div>
           <figure className="panel-manga m-0 p-0">
-            <HeroScene className="block h-auto w-full" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/art/hero-ships.jpg" width={1600} height={1067} fetchPriority="high" className="block h-auto w-full"
+              alt="A crimson-sailed ship and a navy-sailed ship crossing at sunset" />
             <figcaption className="flex items-center justify-between border-t-[3px] border-ink bg-paper px-3 py-2 text-xs uppercase tracking-[0.2em]">
               <span className="text-crimson">Red Tide</span><span className="text-slate">one pool · equal capital</span><span className="text-horizon">Blue Horizon</span>
             </figcaption>

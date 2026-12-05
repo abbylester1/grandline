@@ -66,7 +66,7 @@ export default function Arena() {
   const network = NETWORKS[b.chain_id] ?? `chain ${b.chain_id}`;
 
   return (
-    <div className="arena-dark gl-tone-field min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
+    <div className="arena-dark gl-sea min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
       {b.mode === "mock" && (
         <div className="mb-3 border-2 border-crimson bg-paper px-3 py-2 text-center text-sm uppercase tracking-widest text-crimson" role="status">
           Mock execution: simulated market and fills. No funds, no on-chain trades.

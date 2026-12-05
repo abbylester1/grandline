@@ -90,7 +90,7 @@ body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
 .gl-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; list-style: none; padding: 0; margin: 0; }
 .gl-flow__step { display: grid; justify-items: center; gap: .15rem; border: 1px solid var(--gl-muted-ink); padding: .35rem .2rem; text-align: center; min-width: 0; }
 .gl-flow__step[data-active="true"] { border-color: var(--gl-gold); background: var(--gl-panel-dark-3); }
-.gl-flow__art { width: 100%; max-width: 64px; height: auto; aspect-ratio: 400 / 480; object-fit: cover; object-position: top; }
+.gl-flow__art { width: 100%; max-width: 64px; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
 .gl-flow__exec { aspect-ratio: 1; padding: .4rem; background: var(--gl-paper); border-radius: 50%; }
 .gl-flow__name { font-family: var(--font-display), Impact, sans-serif; letter-spacing: .06em; font-size: .9rem; }
 .gl-flow__status { font-size: .62rem; color: var(--gl-line); overflow-wrap: anywhere; line-height: 1.2; }
@@ -240,3 +240,11 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
   .btn, .panel-manga, nav[aria-label="Main"] a { transition: none !important; }
   .btn:hover:not(:disabled), .panel-manga:hover { translate: 0 0; }
 }
+
+/* Hybrid art layer: painted art inside ink-and-gold frames; manga effects stay for action moments. */
+.gl-frame { border: 2px solid var(--gl-gold); outline: 2px solid var(--gl-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-gold) 50%, transparent); }
+.gl-flow__art.gl-frame { border-width: 1px; outline-width: 1px; }
+.arena-dark.gl-sea { background-color: var(--gl-ink); background-image: linear-gradient(color-mix(in srgb, var(--gl-ink) 70%, transparent), color-mix(in srgb, var(--gl-ink) 86%, transparent)), url("/brand/art/sea-chart.jpg"); background-size: cover; background-position: center; background-attachment: fixed; }
+.gl-crew-zone, .gl-intro { background: color-mix(in srgb, var(--gl-panel-dark) 92%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-gold) 35%, transparent); }
+.gl-intro.gl-battle-reveal { padding-block: 3rem; background-image: linear-gradient(color-mix(in srgb, var(--gl-ink) 55%, transparent), color-mix(in srgb, var(--gl-ink) 80%, transparent)), url("/brand/art/winner-chest.jpg"); background-size: cover; background-position: center; border: 2px solid var(--gl-gold); }
+.gl-drawer__panel { border-left: 4px double var(--gl-gold); }
