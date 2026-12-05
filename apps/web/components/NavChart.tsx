@@ -6,6 +6,7 @@ const COLORS = ["#A92B2B", "#151515"];
 /** NAV (net return %) over rounds for each crew. Hand-rolled SVG: no chart library needed. */
 export function NavChart({ series, labels }: { series: Portfolio[]; labels: string[] }) {
   const W = 640, H = 260, P = { l: 48, r: 12, t: 12, b: 24 };
+  // The y-axis always includes 0% so a crew sitting at break-even is visible against the baseline.
   const pts = series.map((s) => s.snapshots.map((p) => ({ x: p.round, y: p.net_return_pct })));
   const all = pts.flat();
   if (all.length < 2) return <div className="flex h-[260px] items-center justify-center text-sm text-slate">Chart starts after the first round.</div>;
