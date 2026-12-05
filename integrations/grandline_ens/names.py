@@ -10,6 +10,7 @@ class InvalidName(ValueError):
 
 
 def normalize(name: str) -> str:
+    """ENSIP-15 normalization. Always normalize before hashing: unnormalized names resolve to the wrong node."""
     try:
         n = ens_normalize(name)
     except Exception as exc:
@@ -20,6 +21,7 @@ def normalize(name: str) -> str:
 
 
 def namehash(name: str) -> bytes:
+    """EIP-137 namehash: fold labels from right to left, hashing node || keccak(label). Empty name is the zero node."""
     node = b"\x00" * 32
     if name:
         for label in reversed(normalize(name).split(".")):
