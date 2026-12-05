@@ -28,7 +28,7 @@ def registration_key(registry: str, agent_id: str | int) -> str:
     return f"agent-registration[{registry}][{agent_id}]"
 
 
-def plan_agent_records(crew_label: str, parent: str, web_base: str, hedera_accounts: dict[str, str] | None = None,
+def plan_agent_records(crew_label: str, parent: str, api_base: str, hedera_accounts: dict[str, str] | None = None,
                        battle_id: int | None = None) -> list[RecordSet]:
     """Pure plan of the subnames and text records for a crew's three agents. Nothing is written on-chain here."""
     crew_name = subname(crew_label, parent)
@@ -38,7 +38,7 @@ def plan_agent_records(crew_label: str, parent: str, web_base: str, hedera_accou
         rec = {
             "description": f"GRANDLINE {role} of crew {crew_label}",
             "agent-context": f"{ROLE_BLURB[role]} Member of crew {crew_label} in the GRANDLINE trading arena.",
-            "agent-endpoint[web]": f"{web_base.rstrip('/')}/agents/{name}",
+            "agent-endpoint[web]": f"{api_base.rstrip('/')}/ens/agents/{name}",  # API route that serves this identity
             "grandline.role": role,
             "grandline.crew": crew_name,
         }
@@ -54,7 +54,7 @@ def crew_record(crew_label: str, parent: str, captain_address: str, web_base: st
     name = subname(crew_label, parent)
     return RecordSet(name, {
         "description": f"GRANDLINE crew {crew_label}",
-        "url": f"{web_base.rstrip('/')}/crews/{name}",
+        "url": web_base.rstrip("/"),  # the web app has no per-crew page by ENS name
         "grandline.captain": captain_address.lower(),
         "grandline.agents": ",".join(subname(r, name) for r in ROLES),
     })

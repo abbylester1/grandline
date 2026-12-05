@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { NavChart } from "@/components/NavChart";
 import { type Role, type Side } from "@/components/Brand";
 import { CrewHeader, CrewLineup } from "@/components/Crew";
-import { api, EXPLORER_TX, fmtPct, fmtUnits, fmtUsd, short, type AgentStatus, type Battle, type Leaderboard, type Me, type Portfolio, type Proposal, type Trade, type CrewDetail } from "@/lib/api";
+import { api, EXPLORER_TX, fmtPct, fmtUnits, fmtUsd, short, type AgentStatus, type Battle, type Leaderboard, type Me, type Portfolio, type Proposal, type Trade, type CrewDetail, type Economy } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
 
 type Tab = "feed" | "trades" | "risk";
 
-function CrewPanel({ crew, p, agents, side }: { crew: CrewDetail; p: Portfolio | null; agents: AgentStatus[]; side: Side }) {
+const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
+
+function CrewPanel({ crew, p, agents, side, econ }: { crew: CrewDetail; p: Portfolio | null; agents: AgentStatus[]; side: Side; econ: Economy | null }) {
   const ret = p?.net_return_pct ?? 0;
   const statuses = Object.fromEntries(agents.map((a) => [a.role, a.last_event?.type ?? a.status])) as Partial<Record<Role, string>>;
   return (
@@ -25,6 +27,16 @@ function CrewPanel({ crew, p, agents, side }: { crew: CrewDetail; p: Portfolio |
         {p?.halted && <div className="mt-1 border border-crimson px-1 text-xs uppercase text-crimson">halted: fail closed</div>}
       </div>
       <div className="mt-3"><CrewLineup side={side} statuses={statuses} compact /></div>
+      {/* Agent economy on Hedera: kept apart from trading NAV, which is the only thing that ranks crews. */}
+      <div className="terminal mt-3 p-3 text-sm" aria-label="Agent economy on Hedera">
+        <div className="text-xs uppercase tracking-wider text-slate">Agent economy · Hedera testnet</div>
+        {econ && econ.entries.length ? (<>
+          <div className="num">{hbar(econ.net_tinybar)} HBAR net <span className="text-xs text-slate">({hbar(econ.revenue_tinybar)} in, {hbar(econ.cost_tinybar)} out)</span></div>
+          {econ.entries.slice(-3).reverse().map((e, i) => (
+            <div key={i} className="num text-xs text-slate">{e.agent} {e.direction === "REVENUE" ? "+" : "-"}{hbar(e.amount_tinybar)} · {e.purpose}
+              {e.hashscan_url && <> · <a className="underline" href={e.hashscan_url} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
+        </>) : <div className="text-xs text-slate">No agent payments yet.</div>}
+      </div>
     </section>
   );
 }
@@ -42,6 +54,7 @@ export default function Arena() {
   const portfolios = usePoll(async () => (live ? Promise.all(crews.map((c) => api<Portfolio>(`/crews/${c.id}/portfolio`).catch(() => null))) : []), 2000, [key, live]);
   const agents = usePoll(async () => Promise.all(crews.map((c) => api<AgentStatus[]>(`/crews/${c.id}/agents`).catch(() => [] as AgentStatus[]))), 2000, [key]);
   const history = usePoll(async () => Promise.all(crews.map((c) => api<{ trades: Trade[]; proposals: Proposal[] }>(`/crews/${c.id}/trades`).catch(() => ({ trades: [], proposals: [] })))), 2000, [key]);
+  const econ = usePoll(async () => Promise.all(crews.map((c) => api<Economy>(`/crews/${c.id}/economy`).catch(() => null))), 10000, [key]);
   const [tab, setTab] = useState<Tab>("feed");
   const [err, setErr] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
@@ -104,13 +117,13 @@ export default function Arena() {
       {crews.length < 2 && <p className="mb-3">Waiting for {2 - crews.length} more crew(s). <Link className="underline" href="/lobby">Back to lobby</Link></p>}
 
       <div className="grid gap-4 xl:grid-cols-[320px_1fr_320px]">
-        {crews[0] ? <CrewPanel crew={crews[0]} p={P[0] ?? null} agents={A[0] ?? []} side="A" /> : <div />}
+        {crews[0] ? <CrewPanel crew={crews[0]} p={P[0] ?? null} agents={A[0] ?? []} side="A" econ={econ.data?.[0] ?? null} /> : <div />}
         <div className="terminal h-fit p-4">
           <div className="mb-2 text-xs uppercase tracking-wider text-slate">Net return by round</div>
           <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={names} />
           {board.data?.winner && <p className="mt-3 text-center"><span className="stamp text-2xl">Winner: {crews.find((c) => c.id === board.data!.winner)?.name}</span></p>}
         </div>
-        {crews[1] ? <CrewPanel crew={crews[1]} p={P[1] ?? null} agents={A[1] ?? []} side="B" /> : <div />}
+        {crews[1] ? <CrewPanel crew={crews[1]} p={P[1] ?? null} agents={A[1] ?? []} side="B" econ={econ.data?.[1] ?? null} /> : <div />}
       </div>
 
       <div className="terminal mt-4">

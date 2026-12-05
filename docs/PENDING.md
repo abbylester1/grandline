@@ -34,11 +34,11 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 - Mirror node parsing follows the official OpenAPI example; not run against the live testnet mirror (host not reachable here).
 - ENS registry address and ABI selectors are checked against known constants; ENSv2 may change the registry (ENS docs mention ENSv2). Not run against a live RPC.
 - ENSIP-25/26 are used as documented, but I could not confirm whether they are final or draft.
-- Storage is Redis (Upstash) on Vercel; tested with an in-memory store and fakeredis, not yet against a live Upstash instance. Battles are saved after every request and rebuilt on the next one.
-- Web app (Stage 5) was exercised only against the mock-backed dev API with demo auth (`e2e/demo.js`, Playwright). The Privy login path (`lib/auth.tsx`) compiles but has never run against a real Privy app. The arena shows a MOCK EXECUTION banner and posters say SIMULATED while the API runs the mock engine; the Hedera economy panel and ENS agent records are not yet surfaced in the UI.
+- Storage is Redis (Upstash) on Vercel; tested with an in-memory store and fakeredis; live Upstash answers reads, writes not yet exercised. Battles are saved after every request and rebuilt on the next one.
+- Web app (Stage 5) was exercised only against the mock-backed dev API with demo auth (`e2e/demo.js`, Playwright). The Privy login path (`lib/auth.tsx`) compiles but has never run against a real Privy app. The arena shows a MOCK EXECUTION banner and posters say SIMULATED while the API runs the mock engine; the Hedera economy panel is in the arena; ENS agent records are served by the API but not shown in the UI.
 - Art uses the brand kit SVGs and Google OFL fonts (Bebas Neue, Noto Serif, Inter, IBM Plex Mono) via next/font. PNG boards in `assets/brand-kit/generated-art` are references only, not production assets.
 - Rounds advance only when someone reads the battle (no scheduler, so it works on Vercel Hobby). Rounds missed while nobody is watching are not replayed after the window closes.
-- Not yet deployed: `vercel build` / a real Vercel deployment has not been run.
+- Deployed 2026-12-05 from this machine with the Vercel CLI (no GitHub link, so pushes do not redeploy): web https://grandline1-one.vercel.app, API https://grandline-api.vercel.app (public demo auth, Upstash Redis `grandline-redis`, 60s function limit). Read path checked live; no battle has been run on it.
 - Real HBAR transfers need `hedera-agent-kit` (Python) wired as a `HederaClient`; not written because it cannot be tested without an account.
 
 - Live providers (`agents/grandline/providers.py`): `ClaudeLLM` and `PoolPriceMarket` are built and tested with a fake Anthropic client and a fake RPC, never against the live API or a live pool. Enable with `GRANDLINE_LLM=claude` / `GRANDLINE_MARKET=pool` (see `.env.example`). Quotes are still simulated from the pool price (no Quoter call) and execution is still mocked, so the arena keeps the MOCK EXECUTION banner. One request can run up to 5 catch-up rounds x 2 crews x 3 Claude calls; watch Vercel function duration.
@@ -46,4 +46,6 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 - Deploy path: `DeployGrandline.s.sol` then `SetupBattle.s.sol` (pool, liquidity, funded executors, battle, printed env), rehearsed end to end on anvil by `agents/tests/test_deploy_flow.py`. Runbook in `contracts/README.md`. Waiting on A/B items: funded deployer, operator address, token addresses, RPC, StateView.
 
 ## D. Not built yet (no blocker, just not done)
-viem event indexer (S3-2) | on-chain ENS record writer | Hedera client via Agent Kit | README Uniswap section final text. | Hedera Most Profitable flow with a real payer (A5) 
+viem event indexer (S3-2) | Hedera client via Agent Kit | Hedera Most Profitable flow with a real payer (A5)
+
+Done 2026-12-05: README Uniswap section; ENS writer (`python -m grandline_ens.writer` prints the `cast send` commands the name owner runs; agent endpoints point at the API's `/ens/agents/<name>`); arena shows each crew's Hedera agent economy (empty until payments are recorded). 

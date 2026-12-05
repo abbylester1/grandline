@@ -101,3 +101,19 @@ def test_captain_verification_requires_forward_resolution():
         verify_captain(ens, "alice.eth", "0xBBB")  # someone else's name
     with pytest.raises(InvalidName):
         verify_captain(ens, "unregistered.eth", "0xAAA")
+
+
+def test_writer_commands_create_subnames_then_set_every_planned_record():
+    from eth_hash.auto import keccak
+    from grandline_ens.names import namehash
+    from grandline_ens.writer import ENS_REGISTRY, cast_commands
+    cmds = cast_commands("grandline.eth", "straw-hats", "0xCAP", "0xOWN", "0xRES", "https://api.x", "https://web.x",
+                         hedera={"navigator": "0.0.1001"})
+    subs, texts = cmds[:4], cmds[4:]
+    assert all(c.startswith(f"cast send {ENS_REGISTRY} 'setSubnodeRecord") for c in subs)
+    assert "0x" + namehash("grandline.eth").hex() in subs[0] and "0x" + keccak(b"straw-hats").hex() in subs[0]
+    planned = crew_record("straw-hats", "grandline.eth", "0xCAP", "https://web.x").records
+    assert len(texts) == len(planned) + sum(len(r.records) for r in plan_agent_records("straw-hats", "grandline.eth", "https://api.x", {"navigator": "0.0.1001"}))
+    assert any("'agent-endpoint[web]' https://api.x/ens/agents/navigator.straw-hats.grandline.eth" in c for c in texts)
+    wrapped = cast_commands("grandline.eth", "straw-hats", "0xCAP", "0xOWN", "0xRES", "a", "w", name_wrapper="0xNW")
+    assert wrapped[0].startswith("cast send 0xNW 'setSubnodeRecord(bytes32,string,") and " straw-hats " in wrapped[0]

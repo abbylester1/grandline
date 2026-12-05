@@ -37,7 +37,15 @@ See `apps/web/README.md` (mock execution; screenshots in `docs/screens/`).
 `apps/web`, `apps/api`, `agents/*`, `contracts/`, `integrations/*`, `indexer/`, `packages/shared-types`, `assets/*`.
 
 ## Uniswap v4 integration
-Custom hook and contracts live in `contracts/src/` (`BattleManager.sol`, `BattleExecutor.sol`, `GrandlineBattleHook.sol`). Status: written and compiling; tests not yet run, nothing deployed. See `contracts/README.md`. See `FEEDBACK.md`.
+Every crew trade is a real swap through a Uniswap v4 pool that carries the `GrandlineBattleHook`. Agents only propose; the contracts decide what may execute.
+
+- `BattleManager.sol`: creates a battle for one pool with per-direction swap caps and a duration, registers one executor per crew, and opens and closes trading.
+- `BattleExecutor.sol`: one contract per crew holds that crew's funds. Only the backend operator key can call `swap`, and the owner can withdraw only once no battle using the executor is still open.
+- `GrandlineBattleHook.sol`: `beforeSwap` reverts unless the swap comes from a registered executor, the battle is active and bound to this pool, the swap is exact-input, and the amount is within that direction's cap. `afterSwap` stores and emits a `SwapRecorded` entry (battle, crew, executor, amounts) for every swap.
+- Prices for the agents are read from the same pool (`StateView.getSlot0`), and every swap is simulated before it is signed, so a rule violation fails with no gas spent.
+- Results are scored from the executors' on-chain token balances, never from agent output.
+
+Status: 18 Foundry tests pass; the Python executor is tested against a full local v4 stack on anvil, and the Base Sepolia deploy (`DeployGrandline` then `SetupBattle`) is rehearsed end to end there. Not yet deployed to Base Sepolia. Runbook: `contracts/README.md`. Build friction: `FEEDBACK.md`.
 
 ## Principles
 1. LLMs propose; deterministic code validates; execution infra signs; contracts enforce.
