@@ -10,6 +10,8 @@ from .models import Agent, AgentEconomy
 
 def save_ledger(db: Session, crew_id: str, ledger: Ledger, network: str = "testnet") -> int:
     """Persist verified ledger entries for a crew's agents. Idempotent per transaction id."""
+    # Entries are matched to the crew's agents by role. A transaction hash already stored is skipped, so calling this
+    # again after every round is safe.
     agents = {a.agent_role: a for a in db.scalars(select(Agent).where(Agent.crew_id == crew_id)).all()}
     added = 0
     for e in ledger.entries:
