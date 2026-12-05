@@ -9,7 +9,15 @@ Evidence classes (spec §1): offchain_agent, application, onchain.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
+
+_URL = re.compile(r"\w+://\S+")
+
+
+def redact(s: str | None) -> str | None:
+    """Public feed text: RPC URLs can carry API keys, so drop any URL from error strings."""
+    return _URL.sub("<url>", s)[:300] if s else s
 
 # raw engine event -> (normalized type, evidence class)
 KIND = {
@@ -42,7 +50,7 @@ def _summary(t: str, e: dict) -> str:
         return (e.get("reason") or "Rejected") + (f" ({', '.join(codes)})" if codes else "")
     if t == "crew_halted":
         return e.get("reason") or "Crew halted"
-    return e.get("error") or t.replace("_", " ")
+    return redact(e.get("error")) or t.replace("_", " ")
 
 
 def normalize_round(battle_id: int, crew_id: str, rnd: int, raw: list[dict], snapshot: dict | None,
@@ -58,7 +66,7 @@ def normalize_round(battle_id: int, crew_id: str, rnd: int, raw: list[dict], sna
         k = e["type"]
         if k in KIND:
             t, cls = KIND[k]
-            payload = {x: v for x, v in e.items() if x not in ("round", "crew_id", "type")}
+            payload = {x: redact(v) if x == "error" else v for x, v in e.items() if x not in ("round", "crew_id", "type")}
             ev = {**base, "event_id": f"{aid}-{t}", "type": t, "evidence_class": cls, "summary": _summary(t, e),
                   "payload": payload}
             if k == "PROPOSAL":
@@ -73,7 +81,8 @@ def normalize_round(battle_id: int, crew_id: str, rnd: int, raw: list[dict], sna
             if k == "EXECUTION_FAILED" and not h:  # failed in simulation: nothing was sent, no gas spent
                 events.append({**base, "event_id": f"{aid}-execution_failed", "type": "execution_failed",
                                "evidence_class": "application", "execution_id": xid,
-                               "summary": e.get("error") or "Execution failed before submission", "payload": {"error": e.get("error")}})
+                               "summary": redact(e.get("error")) or "Execution failed before submission",
+                               "payload": {"error": redact(e.get("error"))}})
                 continue
             events.append({**base, "event_id": f"{aid}-transaction_submitted", "type": "transaction_submitted",
                            "evidence_class": "onchain", "execution_id": xid, "transaction_hash": h, "chain_id": chain_id,
@@ -82,7 +91,7 @@ def normalize_round(battle_id: int, crew_id: str, rnd: int, raw: list[dict], sna
                         "crew_id": crew_id, "round": rnd, "chain_id": chain_id, "executor_address": executor,
                         "tx_hash": h, "submitted_at": now.isoformat(), "state": "submitted", "settled": False,
                         "engine_result": "confirmed" if k == "TRADE_CONFIRMED" else "failed",
-                        "engine_error": e.get("error"), "proposal": proposal,
+                        "engine_error": redact(e.get("error")), "proposal": proposal,
                         "fill": {x: e.get(x) for x in ("token_in", "token_out", "amount_in", "amount_out")}
                         if k == "TRADE_CONFIRMED" else None})
     # The engine reconciles every crew against live balances at the end of every round; a mismatch halts the crew.

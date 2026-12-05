@@ -25,7 +25,7 @@ from .store import MemoryStore, Store
 
 ROLES = ("navigator", "trader", "riskmaster")
 # Action feed format version; bumping it rebuilds every battle's feed from engine state on its next save.
-FEED = "v2"
+FEED = "v3"
 LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed request cannot hold a battle forever
 
 
@@ -442,7 +442,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                     rec = refresh(rpc, rec, now, meta["confirmations"], 600, meta["symbols"])
                     s.set(key, rec)
                 except Exception as exc:  # RPC down: say so; keep the last known state
-                    rec = {**rec, "check_error": f"chain unreachable: {exc}"[:200]}
+                    rec = {**rec, "check_error": f"chain unreachable: {type(exc).__name__}"}
             out.append(rec)
         return {"chain_id": row["chain_id"], "mode": execution_mode(), "confirmations_required": meta["confirmations"],
                 "explorer_tx": meta["explorer_tx"], "hook_address": meta["hook"], "pool_id": meta["pool_id"],

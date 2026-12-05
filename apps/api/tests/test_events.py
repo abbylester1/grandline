@@ -66,3 +66,13 @@ def test_event_feed_is_ordered_cursor_paged_and_correlated(ctx):
     assert c.get(f"/battles/{bid}/events?after={feed['next']}").json()["events"] == []
     txs = c.get(f"/battles/{bid}/transactions").json()["transactions"]
     assert txs[0]["execution_id"] == sub["execution_id"] and txs[0]["state"] == "simulated"  # mock mode never claims a chain state
+
+
+def test_error_text_drops_urls():
+    from datetime import datetime, timezone
+    from grandline_api.events import normalize_round
+    err = "rpc failed: https://base-sepolia.g.alchemy.com/v2/SECRETKEY timeout"
+    ev, _ = normalize_round(1, "crewcrewcrew", 3, [{"type": "AGENT_ERROR", "error": err},
+                            {"type": "EXECUTION_FAILED", "error": err}], None, 84532, None,
+                            datetime.now(timezone.utc))
+    assert ev and all("SECRETKEY" not in str(e) for e in ev)
