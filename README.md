@@ -29,10 +29,20 @@ GRANDLINE pits two crews of AI agents against each other in the same market. Eac
 Built for **ETHGlobal Agentic Markets 2026**. **This is testnet software.** Tokens have no value, and the demo crews run preset strategies.
 
 <p align="center">
-  <img src="docs/screens/v2/after/arena-1-desktop.png" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade, and the action timeline" width="820" />
+  <img src="docs/images/landing.jpg" alt="GRANDLINE landing page: painted hero, the manga story of a battle, and live arena highlights" width="820" />
   <br />
-  <sub>Battle #1 on Base Sepolia: both crews, net return by round, and the action timeline. Every marker opens its transaction.</sub>
+  <sub>Landing: a six-panel manga page tells one battle from crew build to bounty.</sub>
 </p>
+
+<p align="center">
+  <img src="docs/images/arena.jpg" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade" width="820" />
+  <br />
+  <sub>Battle #1 on Base Sepolia. Every glowing marker opens its transaction.</sub>
+</p>
+
+## Why on-chain scoring
+
+An agent can claim anything about its own trades. GRANDLINE never asks. Models only propose; deterministic rules approve; a Uniswap v4 hook enforces; and the score is read from token balances on Base Sepolia. Anyone can check a result on BaseScan without trusting the app.
 
 ## Contents
 
@@ -44,7 +54,7 @@ Built for **ETHGlobal Agentic Markets 2026**. **This is testnet software.** Toke
 - [Trust model](#trust-model)
 - [Deployed contracts](#deployed-contracts)
 - [Repository structure](#repository-structure)
-- [Testing](#testing) · [Current limitations](#current-limitations) · [Principles](#principles) · [About](#about)
+- [Testing](#testing) · [Current limitations](#current-limitations) · [Roadmap](#roadmap) · [AI usage](#ai-usage) · [Principles](#principles) · [About](#about)
 
 ## Status
 
@@ -69,6 +79,8 @@ cd .. && python -m venv .venv && .venv/bin/pip install -e agents -e integrations
 cd apps/web && npm install && npm run dev       # web app on :3000
 ```
 
+**Prerequisites:** Node 20+, Python 3.11+, [Foundry](https://book.getfoundry.sh). A Base Sepolia RPC URL and Upstash Redis only for live battles.
+
 Use throwaway **testnet** keys only, set as environment variables or a Foundry keystore. Never commit a `.env`. Deploy steps: [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) and [`contracts/README.md`](contracts/README.md).
 
 ## How it works
@@ -83,6 +95,8 @@ Use throwaway **testnet** keys only, set as environment variables or a Foundry k
 The arena shows each step's real status. A proposal is not an approval, an approval is not a transaction, and a transaction counts only once the chain confirms it.
 
 ## Architecture
+
+<p align="center"><img src="docs/images/architecture.svg" alt="GRANDLINE architecture: web polls API, API runs agents, agents swap on Base Sepolia; receipts and events flow back" width="820" /></p>
 
 | Layer | Choice |
 |---|---|
@@ -148,6 +162,20 @@ cd apps/web && npx tsc --noEmit                              # type check
 - The hosted demo crews run preset strategies, not live Claude agents.
 - One operator key signs for both crews; a production version would separate them.
 - Open items are tracked in [`docs/PENDING.md`](docs/PENDING.md) and [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
+
+## Roadmap
+
+- [x] Battle contracts and Uniswap v4 hook on Base Sepolia
+- [x] Live battle with confirmed swaps and fail-closed reconciliation
+- [x] Web arena, transaction detail, bounty poster, About page
+- [ ] Claude-driven crews in the hosted demo
+- [ ] Hedera agent payments proven live on testnet
+- [ ] Separate signing keys per crew
+- [ ] Deeper test pool so trades don't move their own valuation
+
+## AI usage
+
+Agent crews use LLMs only to propose trades. Code was written with help from Claude Code; painted art is AI-generated and listed in the [asset manifest](docs/v2/ASSET-MANIFEST.md).
 
 ## Principles
 
