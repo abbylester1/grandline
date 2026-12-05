@@ -1,46 +1,95 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { CaptainArt } from "@/components/Captain";
-import { api, short, type Me } from "@/lib/api";
+import { CrewEmblem, Emblem, sideOf } from "@/components/Brand";
+import { api, fmtPct, short, type BattleSummary, type Leaderboard, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
 
 type Profile = { record: { battles: number; wins: number; best_net_return_pct: number | null } };
+type HistoryRow = { battle: BattleSummary; crewName: string; won: boolean; ret: number | null };
+
+/** Bounty for one win, same rule as the poster: net return % x 1000, never negative. */
+const bountyOf = (ret: number | null) => Math.max(0, Math.round((ret ?? 0) * 1000));
 
 export default function CaptainPage() {
   const auth = useAuth();
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const prof = usePoll(async () => (me.data ? api<Profile>(`/captains/${me.data.id}`) : null), 0, [me.data?.id]);
+  const history = usePoll(async (): Promise<HistoryRow[]> => {
+    const mine = new Set(me.data?.crews.map((c) => c.id) ?? []);
+    if (!mine.size) return [];
+    const battles = (await api<BattleSummary[]>("/battles")).filter((b) => b.crew_details.some((c) => mine.has(c.id)));
+    return Promise.all(battles.map(async (b) => {
+      const crew = b.crew_details.find((c) => mine.has(c.id))!;
+      const lb = b.status === "COMPLETED" ? await api<Leaderboard>(`/battles/${b.id}/leaderboard`).catch(() => null) : null;
+      return { battle: b, crewName: crew.name, won: b.winner === crew.id, ret: lb?.result?.crews[crew.id]?.net_return_pct ?? null };
+    }));
+  }, 0, [me.data?.crews.map((c) => c.id).join(",")]);
   const [ens, setEns] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   async function link() {
     setMsg(null);
-    try { await api("/captains/me/ens", { headers: await auth.headers(), body: { ens_name: ens } }); setMsg("Linked."); await me.refresh(); }
+    try { await api("/captains/me/ens", { headers: await auth.headers(), body: { name: ens } }); setMsg("Linked."); await me.refresh(); }
     catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   }
   if (!auth.authenticated) return <p className="mx-auto max-w-3xl px-4 py-10">Log in to see your captain profile.</p>;
   const m = me.data;
+  const H = history.data ?? [];
+  const bounty = H.filter((h) => h.won).reduce((s, h) => s + bountyOf(h.ret), 0);
+  const firstCrew = m?.crews[0];
+
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:grid-cols-[220px_1fr]">
-      <div className="panel p-3"><CaptainArt className="w-full" /></div>
-      <div>
-        <h1 className="font-display text-4xl tracking-wider">{m?.ens_name ?? m?.display_name ?? "Captain"}</h1>
-        <p className="num text-sm text-slate">{short(m?.wallet_address)}</p>
-        <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-          {[["Battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins], ["Best return", prof.data?.record.best_net_return_pct == null ? "-" : `${prof.data.record.best_net_return_pct.toFixed(2)}%`]].map(([l, v]) => (
-            <div key={String(l)} className="panel p-3"><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>))}
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      <div className="grid gap-8 md:grid-cols-[260px_1fr]">
+        {/* Captain portrait: the captain's crew emblem (the brand kit has no captain portraits yet). */}
+        <div className="panel-manga screentone p-6">
+          {firstCrew ? <CrewEmblem side={sideOf(firstCrew.emblem)} className="w-full" label={firstCrew.name} /> : <Emblem className="w-full" />}
         </div>
-        <h2 className="mt-8 font-display text-2xl tracking-wider">Crews</h2>
-        <ul className="mt-2 space-y-2">{m?.crews.map((c) => <li key={c.id} className="panel p-3">{c.name} <span className="text-xs text-slate">· {c.emblem}</span></li>)}</ul>
-        {m?.crews.length === 0 && <p className="text-slate">None yet. <Link className="underline" href="/crew/new">Build one</Link>.</p>}
-        <h2 className="mt-8 font-display text-2xl tracking-wider">ENS identity</h2>
-        <p className="text-sm text-slate">The name must resolve to your wallet. Claims are verified live; they are never trusted.</p>
-        <div className="mt-2 flex gap-2">
-          <input className="num flex-1 border-2 border-ink bg-paper p-2" placeholder="name.eth" value={ens} onChange={(e) => setEns(e.target.value)} />
-          <button className="btn btn-primary" onClick={link} disabled={!ens}>Link</button>
+        <div>
+          <p className="kicker">Captain</p>
+          <h1 className="headline mt-1 break-words text-6xl">{m?.ens_name ?? m?.display_name ?? "Captain"}</h1>
+          <dl className="mt-2 grid gap-1 text-sm">
+            <div className="flex gap-2"><dt className="w-16 text-slate">ENS</dt><dd className="num">{m?.ens_name ?? "not linked"}</dd></div>
+            <div className="flex gap-2"><dt className="w-16 text-slate">Wallet</dt><dd className="num" title={m?.wallet_address ?? undefined}>{short(m?.wallet_address)}</dd></div>
+            <div className="flex gap-2"><dt className="w-16 text-slate">Crew</dt><dd>{m?.crews.map((c) => c.name).join(", ") || "none"}</dd></div>
+          </dl>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([["Battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins],
+              ["Best return", prof.data?.record.best_net_return_pct == null ? "-" : fmtPct(prof.data.record.best_net_return_pct)],
+              ["Bounty", bounty.toLocaleString("en-US")]] as const).map(([l, v]) => (
+              <div key={l} className="terminal p-3"><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>
+            ))}
+          </div>
         </div>
-        {msg && <p className="mt-2 text-sm">{msg}</p>}
+      </div>
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px]">
+        <section aria-labelledby="hist">
+          <h2 id="hist" className="headline text-4xl">Battle history</h2>
+          {H.length === 0 ? <p className="mt-2 text-slate">No battles yet. <Link className="underline" href="/lobby">Enter the arena</Link>.</p> : (
+            <table className="terminal num mt-3 w-full text-left text-sm">
+              <thead className="text-xs uppercase text-slate"><tr><th className="p-2">Battle</th><th>Crew</th><th>Status</th><th>Return</th><th className="pr-2 text-right">Result</th></tr></thead>
+              <tbody>{H.map((h) => (
+                <tr key={h.battle.id} className="border-t border-line">
+                  <td className="p-2"><Link className="underline" href={h.battle.status === "COMPLETED" ? `/bounty/${h.battle.id}` : `/arena/${h.battle.id}`}>#{h.battle.id}</Link></td>
+                  <td className="font-ui">{h.crewName}</td><td>{h.battle.status}</td><td>{fmtPct(h.ret)}</td>
+                  <td className="pr-2 text-right">{h.battle.status !== "COMPLETED" ? "-" : h.won ? <span className="text-crimson">WON · {bountyOf(h.ret).toLocaleString("en-US")}</span> : "lost"}</td>
+                </tr>))}</tbody>
+            </table>
+          )}
+          {m?.crews.length === 0 && <p className="mt-3 text-slate">No crew yet. <Link className="underline" href="/crew/new">Build one</Link>.</p>}
+        </section>
+        <section aria-labelledby="ens" className="panel h-fit p-5">
+          <h2 id="ens" className="headline text-3xl">ENS identity</h2>
+          <p className="mt-1 text-sm text-slate">The name must resolve to your wallet. Claims are checked live, never trusted.</p>
+          <div className="mt-3 flex gap-2">
+            <label className="sr-only" htmlFor="ens-name">ENS name</label>
+            <input id="ens-name" className="field num" placeholder="name.eth" value={ens} onChange={(e) => setEns(e.target.value)} />
+            <button className="btn btn-primary" onClick={link} disabled={!ens}>Link</button>
+          </div>
+          {msg && <p className="mt-2 text-sm" role="status">{msg}</p>}
+        </section>
       </div>
     </div>
   );

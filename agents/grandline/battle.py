@@ -134,6 +134,24 @@ class Battle:
         self.status = BattleStatus.COMPLETED
         return self.result
 
+    # ---- persistence (serverless: the battle is rebuilt and reloaded on every request) ----
+    def dump(self) -> dict:
+        """JSON-safe battle state. Providers are saved separately (see the API's engine module)."""
+        return {"status": self.status.value, "round": self.round,
+                "mismatches": [vars(m) | {"internal": str(m.internal), "onchain": str(m.onchain)} for m in self.mismatches],
+                "crews": {cid: {"state": c.runner.state(), "snapshots": list(c.snapshots)} for cid, c in self.crews.items()}}
+
+    def load(self, d: dict) -> None:
+        """Restore into a freshly built battle with the same crews (status CREWS_REGISTERED, never started)."""
+        if set(d["crews"]) != set(self.crews):
+            raise BattleError("saved battle has different crews")
+        self.status, self.round = BattleStatus(d["status"]), d["round"]
+        self.mismatches = [Mismatch(m["crew_id"], m["token"], int(m["internal"]), int(m["onchain"])) for m in d["mismatches"]]
+        for cid, c in d["crews"].items():
+            self.crews[cid].snapshots = list(c["snapshots"])
+            if c["state"].get("round", 0) > 0 or c["state"].get("events"):
+                self.crews[cid].runner.restore(c["state"])
+
     # ---- accounting ----
     def snapshots(self, crew_id: str) -> list[dict]:
         return list(self.crews[crew_id].snapshots)

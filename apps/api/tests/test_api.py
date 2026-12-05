@@ -268,9 +268,8 @@ def test_crew_economy_endpoint_serves_verified_ledger():
     net, ledger = FakeHedera({"0.0.1001": 5_000_000}), Ledger()
     AgentEconomy("navigator", "0.0.1001", net, net, ledger, SpendPolicy(frozenset({"0.0.2002"}), 500_000, 900_000), Clock()) \
         .purchase_input("0.0.2002", "market-research", 250_000, "pre-battle research")
-    with app.state.session_factory() as db:
-        assert save_ledger(db, crew, ledger) == 1
-        assert save_ledger(db, crew, ledger) == 0  # idempotent
+    assert save_ledger(app.state.store, crew, ledger) == 1
+    assert save_ledger(app.state.store, crew, ledger) == 0  # idempotent
     body = c.get(f"/crews/{crew}/economy").json()
     assert body["cost_tinybar"] == "250000" and body["net_tinybar"] == "-250000"
     e = body["entries"][0]

@@ -8,9 +8,9 @@ import {HookMiner} from "@uniswap/v4-periphery/src/utils/HookMiner.sol";
 import {BattleManager} from "../src/BattleManager.sol";
 import {GrandlineBattleHook} from "../src/GrandlineBattleHook.sol";
 
-/// @notice Deploys BattleManager and mines + deploys the hook on Base Sepolia (84532).
-/// Usage: forge script script/DeployGrandline.s.sol --rpc-url $BASE_SEPOLIA_RPC_URL --broadcast
-/// Then: initialize the pool with this hook, add liquidity, deploy one BattleExecutor per crew.
+/// @notice Step 1 of 2: deploys BattleManager and mines + deploys the hook on Base Sepolia (84532).
+/// Usage: forge script script/DeployGrandline.s.sol --rpc-url $BASE_SEPOLIA_RPC_URL --broadcast --account <keystore>
+/// Then run script/SetupBattle.s.sol. Local rehearsal (31337) needs POOL_MANAGER set to a locally deployed one.
 contract DeployGrandline is Script {
     // Official Uniswap v4 PoolManager on Base Sepolia (docs/vendor/UNISWAP_V4.md). Re-verify before use.
     address constant POOL_MANAGER = 0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408;
@@ -18,19 +18,20 @@ contract DeployGrandline is Script {
     address constant CREATE2_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
 
     function run() external {
-        require(block.chainid == 84532, "expected Base Sepolia");
+        require(block.chainid == 84532 || block.chainid == 31337, "expected Base Sepolia or local anvil");
+        address pm = block.chainid == 84532 ? POOL_MANAGER : vm.envAddress("POOL_MANAGER");
         uint160 flags = uint160(Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG);
 
         vm.startBroadcast();
         BattleManager bm = new BattleManager(msg.sender);
 
-        bytes memory args = abi.encode(IPoolManager(POOL_MANAGER), bm);
+        bytes memory args = abi.encode(IPoolManager(pm), bm);
         (address expected, bytes32 salt) = HookMiner.find(CREATE2_DEPLOYER, flags, type(GrandlineBattleHook).creationCode, args);
-        GrandlineBattleHook hook = new GrandlineBattleHook{salt: salt}(IPoolManager(POOL_MANAGER), bm);
+        GrandlineBattleHook hook = new GrandlineBattleHook{salt: salt}(IPoolManager(pm), bm);
         require(address(hook) == expected, "hook address mismatch");
         vm.stopBroadcast();
 
-        console.log("BattleManager:", address(bm));
-        console.log("GrandlineBattleHook:", address(hook));
+        console.log(string.concat("BATTLE_MANAGER=", vm.toString(address(bm))));
+        console.log(string.concat("HOOK=", vm.toString(address(hook))));
     }
 }

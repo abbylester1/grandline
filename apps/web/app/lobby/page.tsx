@@ -32,7 +32,8 @@ export default function Lobby() {
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
       <section className="md:col-span-2">
-        <h1 className="font-display text-4xl tracking-wider">Battle lobby</h1>
+        <p className="kicker">Arena</p>
+        <h1 className="headline mt-1 text-6xl">Battle lobby</h1>
         {err && <p className="mt-3 border-2 border-crimson bg-paper p-2 text-crimson" role="alert">{err}</p>}
         {list.error && <p className="mt-3 text-crimson">API unreachable: {list.error}</p>}
         <div className="mt-4 space-y-3">
@@ -55,8 +56,8 @@ export default function Lobby() {
           ))}
         </div>
       </section>
-      <aside className="panel h-fit p-5">
-        <h2 className="font-display text-2xl tracking-wider">Create battle</h2>
+      <aside className="panel-manga h-fit p-5">
+        <h2 className="headline text-3xl">Create battle</h2>
         {!auth.authenticated ? <p className="mt-3 text-sm">Log in to create a battle.</p> : (
           <div className="mt-3 space-y-3 text-sm">
             {([["Starting capital (USDC)", "capital"], ["Duration (seconds)", "duration"], ["Max trade (USDC)", "maxTrade"]] as const).map(([l, k]) => (

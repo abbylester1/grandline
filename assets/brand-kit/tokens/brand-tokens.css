@@ -1,0 +1,17 @@
+:root {
+  --gl-ink: #151515;
+  --gl-parchment: #F3EBDD;
+  --gl-paper: #FFFDF8;
+  --gl-crimson: #A92B2B;
+  --gl-gold: #C59B50;
+  --gl-slate: #5E646B;
+  --gl-muted-ink: #38332E;
+  --gl-line: #CFC4B2;
+  --gl-font-display: "Bebas Neue", Impact, sans-serif;
+  --gl-font-editorial: "Noto Serif", Georgia, serif;
+  --gl-font-ui: Inter, Arial, sans-serif;
+  --gl-font-numeric: "IBM Plex Mono", SFMono-Regular, monospace;
+  --gl-radius-sm: 4px;
+  --gl-radius-md: 10px;
+  --gl-radius-lg: 18px;
+}

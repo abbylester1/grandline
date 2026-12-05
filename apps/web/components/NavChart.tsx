@@ -1,7 +1,8 @@
 "use client";
 import type { Portfolio } from "@/lib/api";
 
-const COLORS = ["#A92B2B", "#151515"];
+// Red Tide / Blue Horizon, lightened for the dark arena surface (contrast >= 4.5:1 on #1E1C1A).
+const COLORS = ["#E0605A", "#7FA9D6"];
 
 /** NAV (net return %) over rounds for each crew. Hand-rolled SVG: no chart library needed. */
 export function NavChart({ series, labels }: { series: Portfolio[]; labels: string[] }) {
@@ -22,13 +23,13 @@ export function NavChart({ series, labels }: { series: Portfolio[]; labels: stri
         {ticks.map((t) => (
           <g key={t}>
             <line x1={P.l} x2={W - P.r} y1={sy(t)} y2={sy(t)} stroke={t === 0 ? "#151515" : "#5E646B55"} strokeDasharray={t === 0 ? "" : "3 4"} />
-            <text x={P.l - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" className="num" fill="#5E646B">{t.toFixed(2)}%</text>
+            <text x={P.l - 6} y={sy(t) + 4} textAnchor="end" fontSize="11" className="num" fill="#CFC4B2">{t.toFixed(2)}%</text>
           </g>
         ))}
         {pts.map((p, i) => (
-          <polyline key={i} fill="none" stroke={COLORS[i % 2]} strokeWidth="2.5" strokeDasharray={i === 1 ? "" : ""} points={p.map((q) => `${sx(q.x)},${sy(q.y)}`).join(" ")} />
+          <polyline key={i} fill="none" stroke={COLORS[i % 2]} strokeWidth="2.5" points={p.map((q) => `${sx(q.x)},${sy(q.y)}`).join(" ")} />
         ))}
-        <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="11" fill="#5E646B">round</text>
+        <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="11" fill="#CFC4B2">round</text>
       </svg>
       <div className="flex gap-4 text-xs">
         {labels.map((l, i) => (<span key={l + i} className="flex items-center gap-1"><i className="inline-block h-0.5 w-5" style={{ background: COLORS[i % 2] }} />{l}</span>))}

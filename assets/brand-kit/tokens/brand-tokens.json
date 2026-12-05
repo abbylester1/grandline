@@ -1,0 +1,35 @@
+{
+  "brand": "GRANDLINE",
+  "descriptor": "AGENTIC TRADING ARENA",
+  "tagline": "Rule the market. Earn your bounty.",
+  "colors": {
+    "ink": "#151515",
+    "parchment": "#F3EBDD",
+    "paper": "#FFFDF8",
+    "crimson": "#A92B2B",
+    "gold": "#C59B50",
+    "slate": "#5E646B",
+    "muted_ink": "#38332E",
+    "line": "#CFC4B2"
+  },
+  "typography": {
+    "display": "Bebas Neue, Impact, sans-serif",
+    "editorial": "Noto Serif, Georgia, serif",
+    "ui": "Inter, Arial, sans-serif",
+    "numeric": "IBM Plex Mono, SFMono-Regular, monospace"
+  },
+  "radius": {
+    "sm": "4px",
+    "md": "10px",
+    "lg": "18px"
+  },
+  "spacing": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "6": "24px",
+    "8": "32px",
+    "12": "48px"
+  }
+}

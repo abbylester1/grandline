@@ -1,4 +1,4 @@
-"""LOCAL DEMO ONLY. Fake auth + mock engine. Refuses to start unless GRANDLINE_DEV_AUTH=1.
+"""DEMO ONLY. Fake auth + mock engine. Refuses to start unless GRANDLINE_DEV_AUTH=1 (and, on Vercel, GRANDLINE_PUBLIC_DEMO=1).
 
 Tokens look like `dev:alice`. This bypasses Privy entirely and must never be exposed publicly.
 """
@@ -14,6 +14,7 @@ from grandline_ens.reader import FakeEns
 from .auth import AuthError, Identity
 from .engine import MockEngineFactory
 from .main import create_app, utcnow
+from .store import store_from_env
 
 
 class DevVerifier:
@@ -41,6 +42,13 @@ class DemoLLM(MockLLM):
         out["reasoning"] = (f"{self.style}: WETH momentum {mom:+.2%}, " + ("entering" if buy else "standing aside"))
         return out
 
+    def dump_state(self) -> dict:
+        return {**super().dump_state(), "n": self.n}
+
+    def load_state(self, d: dict) -> None:
+        super().load_state(d)
+        self.n = d["n"]
+
     def _trader(self, p):
         self.n += 1
         cap = p["max_trade_amount"]
@@ -62,8 +70,9 @@ def create_dev_app():
     ens = FakeEns()
     for name in ("alice", "bob"):
         ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
-    return create_app(DevVerifier(), os.environ.get("DATABASE_URL", "sqlite://"), DemoFactory(seed=11), ens,
-                      cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","))
+    return create_app(DevVerifier(), store_from_env(), DemoFactory(seed=11), ens,
+                      cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
+                      round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
 
 
 if os.environ.get("GRANDLINE_DEV_AUTH") == "1":

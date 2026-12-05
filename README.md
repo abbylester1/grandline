@@ -14,7 +14,8 @@ ETHGlobal Agentic Markets Hackathon MVP. Testnet only.
 | Agent economy | Hedera |
 | Identity | ENS |
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui, wagmi, viem |
-| Backend | Python, FastAPI, Pydantic, PostgreSQL |
+| Backend | Python, FastAPI, Pydantic, Redis (Upstash) |
+| Hosting | Vercel (web and API as two projects); see [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) |
 | Contracts | Solidity, Foundry |
 
 ## About and releases

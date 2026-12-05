@@ -81,7 +81,8 @@ contract GrandlineBattleHook is BaseHook {
         // exact-input only: amountSpecified is negative in v4
         if (params.amountSpecified >= 0) revert ExactInputOnly();
         uint256 amountIn = uint256(-params.amountSpecified);
-        if (amountIn > rules.maxSwapAmount) revert SwapTooLarge(amountIn, rules.maxSwapAmount);
+        uint256 cap = params.zeroForOne ? rules.maxAmount0In : rules.maxAmount1In;
+        if (amountIn > cap) revert SwapTooLarge(amountIn, cap);
 
         return (BaseHook.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
     }

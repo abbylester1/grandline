@@ -192,6 +192,10 @@ class CrewRunner:
         first = not self.graph.get_state(self.config).values
         return self.graph.invoke(self._seed if first else {}, self.config)
 
+    def restore(self, values: CrewState) -> None:
+        """Load saved state into this runner's (empty) checkpointer, as if its last round had just finished."""
+        self.graph.update_state(self.config, dict(values), as_node="execute")
+
     def state(self) -> CrewState:
         # Before the first round there is no checkpoint yet: the crew's state is its initial state.
         return self.graph.get_state(self.config).values or self._seed

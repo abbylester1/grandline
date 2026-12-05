@@ -17,7 +17,10 @@ contract BattleManager {
 
     struct Rules {
         PoolId poolId; // the single approved pool
-        uint256 maxSwapAmount; // max exact-input amount per swap, in base units of the input token
+        // Max exact-input amount per swap, in base units of the INPUT token. One cap per direction because the two
+        // tokens can have different decimals (USDC 6, WETH 18): a single raw cap would block one side entirely.
+        uint256 maxAmount0In; // selling currency0 (zeroForOne)
+        uint256 maxAmount1In; // selling currency1
         uint64 duration; // seconds; trading window is [startTime, startTime + duration)
     }
 
@@ -38,8 +41,10 @@ contract BattleManager {
     mapping(uint256 => Battle) private _battles;
     mapping(uint256 => mapping(bytes32 => address)) public crewExecutor; // battleId => crewId => executor
     mapping(uint256 => uint8) public crewCount;
+    /// @notice Battles an executor is registered in that are not yet COMPLETED. Withdrawals need this to be 0.
+    mapping(address => uint256) public openBattlesOf;
 
-    event BattleCreated(uint256 indexed battleId, PoolId indexed poolId, uint256 maxSwapAmount, uint64 duration);
+    event BattleCreated(uint256 indexed battleId, PoolId indexed poolId, uint256 maxAmount0In, uint256 maxAmount1In, uint64 duration);
     event CrewRegistered(uint256 indexed battleId, bytes32 indexed crewId, address executor);
     event BattleStarted(uint256 indexed battleId, uint64 startTime, uint64 endTime);
     event BattleSettling(uint256 indexed battleId);
@@ -64,11 +69,11 @@ contract BattleManager {
     }
 
     function createBattle(Rules calldata rules) external onlyAdmin returns (uint256 battleId) {
-        if (rules.maxSwapAmount == 0 || rules.duration == 0) revert InvalidRules();
+        if (rules.maxAmount0In == 0 || rules.maxAmount1In == 0 || rules.duration == 0) revert InvalidRules();
         battleId = ++battleCount;
         _battles[battleId].rules = rules;
         _battles[battleId].status = Status.CREATED;
-        emit BattleCreated(battleId, rules.poolId, rules.maxSwapAmount, rules.duration);
+        emit BattleCreated(battleId, rules.poolId, rules.maxAmount0In, rules.maxAmount1In, rules.duration);
     }
 
     /// @notice Register a crew and the single executor contract allowed to trade for it.
@@ -88,6 +93,7 @@ contract BattleManager {
         }
         crewExecutor[battleId][crewId] = executor;
         crewCount[battleId] = n + 1;
+        openBattlesOf[executor] += 1;
         emit CrewRegistered(battleId, crewId, executor);
 
         if (n + 1 == CREWS_REQUIRED) b.status = Status.CREWS_REGISTERED;
@@ -116,6 +122,9 @@ contract BattleManager {
         Battle storage b = _get(battleId);
         if (b.status != Status.SETTLING) revert WrongStatus(b.status);
         b.status = Status.COMPLETED;
+        // Both crews are registered (status passed CREWS_REGISTERED), so both executors are released here.
+        openBattlesOf[crewExecutor[battleId][b.crewA]] -= 1;
+        openBattlesOf[crewExecutor[battleId][b.crewB]] -= 1;
         emit BattleCompleted(battleId);
     }
 

@@ -1,12 +1,27 @@
 [project]
 name = "grandline-api"
 version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["fastapi>=0.110", "sqlalchemy>=2", "pyjwt[crypto]>=2.8", "httpx>=0.27", "grandline-agents"]
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.110",
+  "pyjwt[crypto]>=2.8",
+  "httpx>=0.27",
+  "redis>=5",
+  "grandline-agents",
+  "grandline-integrations",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
-postgres = ["psycopg[binary]>=3.1"]
+dev = ["pytest>=8", "fakeredis>=2.20"]
+
+# The agent and integration code lives next to this app in the monorepo. Vercel must have
+# "Include source files outside of the Root Directory" enabled (the default for new projects).
+[tool.uv.sources]
+grandline-agents = { path = "../../agents" }
+grandline-integrations = { path = "../../integrations" }
+
+[tool.vercel]
+entrypoint = "grandline_api.server:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

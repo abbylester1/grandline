@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PosterSVG, downloadPng } from "@/components/Poster";
+import { CrewHeader } from "@/components/Crew";
+import type { Side } from "@/components/Brand";
 import { api, fmtPct, fmtUsd, type Battle, type Leaderboard } from "@/lib/api";
 import { usePoll } from "@/lib/hooks";
 
@@ -16,18 +18,22 @@ export default function Bounty() {
   const lose = b.crew_details.find((c) => c.id !== r.winner);
   const wr = r.crews[win.id];
   const mock = b.mode === "mock";
-  const poster = { crew: win.name, captain: win.captain.ens_name ?? win.captain.display_name ?? `#${win.captain.id}`, returnPct: wr.net_return_pct,
+  const sideOfCrew = (cid: string): Side => (b.crew_details.findIndex((c) => c.id === cid) === 0 ? "A" : "B");
+  const captain = win.captain.ens_name ?? win.captain.display_name ?? `#${win.captain.id}`;
+  const poster = { crew: win.name, captain, side: sideOfCrew(win.id), returnPct: wr.net_return_pct,
     trades: wr.trades, rejected: wr.rejected, opponent: lose?.name ?? "rival", simulated: mock, battleId: b.id };
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1fr_380px]">
-      <div className="mx-auto w-full max-w-[420px] border-2 border-ink shadow-[6px_6px_0_#151515]"><PosterSVG d={poster} /></div>
+      <div className="mx-auto w-full max-w-[420px] panel-manga p-0"><PosterSVG d={poster} /></div>
       <div>
-        <h1 className="font-display text-4xl tracking-wider">Bounty claimed</h1>
-        <p className="mt-1 text-slate">Winner by net return, ties broken by lower drawdown.</p>
-        <table className="num mt-4 w-full text-sm">
-          <thead className="text-left text-xs uppercase text-slate"><tr><th>Crew</th><th>Final NAV</th><th>Return</th><th>Max DD</th><th>Trades</th></tr></thead>
+        <p className="kicker">Leaderboard · Battle #{b.id}</p>
+        <h1 className="headline mt-1 text-6xl">Bounty claimed</h1>
+        <div className="panel-manga mt-4 p-4"><CrewHeader side={sideOfCrew(win.id)} name={win.name} captain={captain} /></div>
+        <p className="mt-3 font-body text-muted-ink">Winner by net return, ties broken by lower drawdown.</p>
+        <table className="terminal num mt-4 w-full text-sm">
+          <thead className="text-left text-xs uppercase text-slate"><tr><th className="p-2">Crew</th><th>Final NAV</th><th>Return</th><th>Max DD</th><th>Trades</th></tr></thead>
           <tbody>{b.crew_details.map((c) => { const x = r.crews[c.id]; return (
-            <tr key={c.id} className="border-t border-ink/20"><td>{c.name}{c.id === r.winner && " ★"}</td><td>{fmtUsd(x.final_nav)}</td><td>{fmtPct(x.net_return_pct)}</td><td>{(x.max_drawdown_bps / 100).toFixed(2)}%</td><td>{x.trades}</td></tr>); })}</tbody>
+            <tr key={c.id} className="border-t border-line"><td className="p-2 font-ui">{c.name}{c.id === r.winner && " ★"}</td><td>{fmtUsd(x.final_nav)}</td><td>{fmtPct(x.net_return_pct)}</td><td>{(x.max_drawdown_bps / 100).toFixed(2)}%</td><td>{x.trades}</td></tr>); })}</tbody>
         </table>
         {mock && <p className="mt-4 border-2 border-crimson p-2 text-sm text-crimson">Simulated result from the mock execution engine. The poster says so.</p>}
         <div className="mt-6 flex gap-3">

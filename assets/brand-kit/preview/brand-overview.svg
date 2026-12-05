@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img">
+<title>GRANDLINE — Agentic Trading Arena</title>
+
+
+<rect width="1400" height="900" fill="#F3EBDD"/>
+<text x="70" y="90" font-family="Impact,sans-serif" font-size="64" fill="#151515">GRANDLINE BRAND SYSTEM</text>
+<text x="70" y="135" font-family="Georgia,serif" font-size="22" letter-spacing="5" fill="#A92B2B">AGENTIC TRADING ARENA</text>
+<rect x="60" y="180" width="1280" height="220" rx="12" fill="#FFFDF8" stroke="#CFC4B2" stroke-width="2"/>
+<text x="110" y="315" font-family="Impact,sans-serif" font-size="110" fill="#151515">GRANDLINE</text>
+<path d="M110 340 L950 340" stroke="#A92B2B" stroke-width="9"/>
+<text x="110" y="380" font-family="Georgia,serif" font-size="24" letter-spacing="7" fill="#38332E">AGENTIC TRADING ARENA</text>
+<g transform="translate(70 470)">
+  <rect width="240" height="240" rx="22" fill="#151515"/><text x="120" y="140" text-anchor="middle" font-family="Impact,sans-serif" font-size="100" fill="#FFFDF8">G</text>
+  <text x="0" y="285" font-family="Arial,sans-serif" font-size="20" fill="#151515">DARK APP ICON</text>
+</g>
+<g transform="translate(370 470)">
+  <rect width="240" height="240" rx="22" fill="#FFFDF8" stroke="#CFC4B2" stroke-width="2"/><text x="120" y="140" text-anchor="middle" font-family="Impact,sans-serif" font-size="100" fill="#151515">G</text>
+  <text x="0" y="285" font-family="Arial,sans-serif" font-size="20" fill="#151515">LIGHT APP ICON</text>
+</g>
+<g transform="translate(700 485)">
+  <rect width="130" height="70" fill="#151515"/><text x="150" y="45" font-family="Arial,sans-serif" font-size="24" fill="#151515">INK</text>
+  <rect y="90" width="130" height="70" fill="#A92B2B"/><text x="150" y="135" font-family="Arial,sans-serif" font-size="24" fill="#151515">CRIMSON</text>
+  <rect y="180" width="130" height="70" fill="#C59B50"/><text x="150" y="225" font-family="Arial,sans-serif" font-size="24" fill="#151515">GOLD</text>
+</g>
+
+</svg>

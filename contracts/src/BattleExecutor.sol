@@ -109,10 +109,11 @@ contract BattleExecutor is IUnlockCallback {
         return abi.encode(out);
     }
 
-    /// @notice Withdraw capital. Only after the battle is COMPLETED (no deposits/withdrawals mid-battle).
-    function withdraw(address token, address to, uint256 battleId) external {
+    /// @notice Withdraw capital. Only when every battle this executor is registered in is COMPLETED
+    ///         (no withdrawals mid-battle). The manager tracks this, so the caller cannot pick a battle id.
+    function withdraw(address token, address to) external {
         if (msg.sender != owner) revert NotOwner();
-        if (battleManager.statusOf(battleId) != BattleManager.Status.COMPLETED) revert BattleNotCompleted();
+        if (battleManager.openBattlesOf(address(this)) != 0) revert BattleNotCompleted();
         uint256 bal = IERC20Minimal(token).balanceOf(address(this));
         if (!IERC20Minimal(token).transfer(to, bal)) revert TransferFailed();
         emit Withdrawn(token, to, bal);

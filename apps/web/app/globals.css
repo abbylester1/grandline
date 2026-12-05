@@ -1,16 +1,41 @@
+@import "../brand/brand-tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html, body { background: #F3EBDD; color: #151515; }
-body { font-family: Georgia, 'Times New Roman', serif; }
-/* Financial data never uses display or serif type */
-.num { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-.screentone { background-image: radial-gradient(#15151530 1px, transparent 1.2px); background-size: 6px 6px; }
-.panel { background: #FFFDF8; border: 2px solid #151515; }
-.btn { font-family: Impact, 'Arial Narrow Bold', sans-serif; letter-spacing: .06em; text-transform: uppercase; border: 2px solid #151515; padding: .55rem 1.1rem; }
-.btn-primary { background: #A92B2B; color: #FFFDF8; }
-.btn-primary:hover:not(:disabled) { background: #151515; }
-.btn-ghost { background: #FFFDF8; }
-.btn-ghost:hover:not(:disabled) { background: #151515; color: #FFFDF8; }
+html, body { background: var(--gl-parchment); color: var(--gl-ink); }
+body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
+
+/* ---- Trading layer: financial data is always mono, tabular, undecorated ---- */
+.num { font-family: var(--font-numeric), "IBM Plex Mono", SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+.terminal { background: var(--gl-paper); border: 1px solid var(--gl-line); border-radius: var(--gl-radius-sm); }
+/* Arena: dark, data-first trading surface (Art Bible §8). No manga texture behind live numbers. */
+.arena-dark { background: var(--gl-ink); color: var(--gl-paper); }
+.arena-dark .terminal, .arena-dark .panel-manga { background: #1E1C1A; border: 1px solid var(--gl-muted-ink); box-shadow: none; color: var(--gl-paper); }
+.arena-dark .text-ink { color: var(--gl-paper); }
+.arena-dark .text-slate, .arena-dark .text-muted-ink { color: var(--gl-line); }
+.arena-dark .text-horizon { color: #7FA9D6; }
+.arena-dark .text-crimson { color: #E0605A; }
+.arena-dark .stamp { color: #E0605A; border-color: #E0605A; }
+.arena-dark .border-ink { border-color: var(--gl-muted-ink); }
+.arena-dark .bg-ink { background: var(--gl-paper); color: var(--gl-ink); }
+.arena-dark .hover\:bg-parchment:hover { background: var(--gl-muted-ink); }
+
+/* ---- Manga layer: ink panels, halftone, stamps ---- */
+.screentone { background-image: radial-gradient(color-mix(in srgb, var(--gl-ink) 19%, transparent) 1px, transparent 1.2px); background-size: 6px 6px; }
+.panel { background: var(--gl-paper); border: 2px solid var(--gl-ink); }
+.panel-manga { background: var(--gl-paper); border: 3px solid var(--gl-ink); box-shadow: 6px 6px 0 var(--gl-ink); }
+.stamp { display: inline-block; font-family: var(--font-display), Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--gl-crimson); border: 3px solid var(--gl-crimson); padding: .1rem .6rem; transform: rotate(-6deg); }
+.kicker { font-family: var(--font-editorial), Georgia, serif; text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; color: var(--gl-crimson); }
+.headline { font-family: var(--font-display), Impact, sans-serif; letter-spacing: .04em; line-height: .95; }
+
+.btn { font-family: var(--font-display), Impact, sans-serif; font-size: 1.05rem; letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--gl-ink); padding: .5rem 1.1rem; }
+.btn-primary { background: var(--gl-crimson); color: var(--gl-paper); }
+.btn-primary:hover:not(:disabled) { background: var(--gl-ink); }
+.btn-ghost { background: var(--gl-paper); }
+.btn-ghost:hover:not(:disabled) { background: var(--gl-ink); color: var(--gl-paper); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gl-gold); outline-offset: 2px; }
+.field { width: 100%; border: 2px solid var(--gl-ink); background: var(--gl-paper); padding: .5rem; }
