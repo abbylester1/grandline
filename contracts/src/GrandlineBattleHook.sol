@@ -66,10 +66,13 @@ contract GrandlineBattleHook is BaseHook {
         override
         returns (bytes4, BeforeSwapDelta, uint24)
     {
+        // hookData is exactly two 32-byte words: (battleId, crewId). Anything else is rejected rather than guessed at.
         if (hookData.length != 64) revert MissingHookData();
         (uint256 battleId, bytes32 crewId) = abi.decode(hookData, (uint256, bytes32));
 
         if (!battleManager.isTradingOpen(battleId)) revert BattleNotTrading();
+        // `sender` is the contract that called PoolManager.swap. Only the executor registered for this crew may trade
+        // for it, so one crew cannot spend under the other's identity.
         if (!battleManager.isExecutorFor(battleId, crewId, sender)) revert UnauthorizedExecutor();
 
         BattleManager.Rules memory rules = battleManager.rulesOf(battleId);
@@ -92,6 +95,7 @@ contract GrandlineBattleHook is BaseHook {
     ) internal override returns (bytes4, int128) {
         (uint256 battleId, bytes32 crewId) = abi.decode(hookData, (uint256, bytes32));
 
+        // On-chain record of every swap. The backend indexer reads these events to reconcile its books against the chain.
         uint256 index = _records.length;
         _records.push(
             SwapRecord({
