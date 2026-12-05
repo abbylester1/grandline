@@ -15,6 +15,7 @@ INSTRUCTIONS = (
 
 
 class TraderIntent(BaseModel):
+    """The only two numbers the LLM chooses. Everything else in the proposal is derived in code."""
     model_config = ConfigDict(extra="forbid", frozen=True)
     amount_in: str
     slippage_bps: int
@@ -43,6 +44,7 @@ def run_trader(llm: LLMClient, quotes: QuoteProvider, signal: Signal, rules: Bat
         "max_slippage_bps": rules.max_slippage_bps,
     }
     intent = call_validated(llm, "trader", INSTRUCTIONS, payload, TraderIntent, retries)
+    # Quote first, then derive the slippage floor ourselves so the LLM cannot weaken minimum_amount_out.
     quote = quotes.quote(token_in, token_out, int(intent.amount_in))
     min_out = quote.amount_out * (10_000 - intent.slippage_bps) // 10_000
     proposal = TradeProposal(action="SWAP", token_in=token_in, token_out=token_out, amount_in=intent.amount_in,
