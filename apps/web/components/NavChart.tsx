@@ -1,12 +1,15 @@
 "use client";
 import type { Portfolio } from "@/lib/api";
+import { STAGE, type ActionView } from "@/lib/battle";
 
 // Red Tide / Blue Horizon, lightened for the dark arena surface (contrast >= 4.5:1 on --gl-panel-dark).
 // Hex mirrors of --gl-crimson-on-dark / --gl-horizon-on-dark: SVG attributes do not resolve CSS var().
 const COLORS = ["#E0605A", "#7FA9D6"];
 
 /** NAV (net return %) over rounds for each crew. Hand-rolled SVG: no chart library needed. */
-export function NavChart({ series, labels }: { series: Portfolio[]; labels: string[] }) {
+export function NavChart({ series, labels, crewIds = [], actions = [], onInspect }: {
+  series: Portfolio[]; labels: string[]; crewIds?: string[]; actions?: ActionView[]; onInspect?: (a: ActionView) => void;
+}) {
   const W = 640, H = 260, P = { l: 64, r: 12, t: 12, b: 24 };
   // The y-axis always includes 0% so a crew sitting at break-even is visible against the baseline.
   const pts = series.map((s) => s.snapshots.map((p) => ({ x: p.round, y: p.net_return_pct })));
@@ -20,8 +23,14 @@ export function NavChart({ series, labels }: { series: Portfolio[]; labels: stri
   // Drop a tick that would sit on top of 0% (labels overlapped when a crew dipped slightly below break-even).
   const minGap = (y1 - y0) * 0.12;
   const ticks = [0, y0, y1].filter((v, i, a) => a.indexOf(v) === i && (v === 0 || Math.abs(v) > minGap));
+  // One glowing marker per on-chain action, pinned to that crew's snapshot for the same round.
+  const marks = actions.flatMap((a) => {
+    const i = crewIds.indexOf(a.crewId), snap = series[i]?.snapshots.find((p) => p.round === a.round);
+    return a.tx && snap ? [{ a, i, x: sx(snap.round) / W * 100, y: sy(snap.net_return_pct) / H * 100 }] : [];
+  });
   return (
     <div>
+      <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Net return by round">
         {ticks.map((t) => (
           <g key={t}>
@@ -34,6 +43,11 @@ export function NavChart({ series, labels }: { series: Portfolio[]; labels: stri
         ))}
         <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="14" fill="#CFC4B2">round</text>
       </svg>
+      {marks.map(({ a, i, x, y }) => (
+        <button key={a.actionId} type="button" className={`gl-marker gl-marker--${STAGE[a.stage].tone} gl-marker--${i ? "b" : "a"}`}
+          style={{ left: `${x}%`, top: `${y}%` }} onClick={() => onInspect?.(a)}
+          aria-label={`${labels[i]}, round ${a.round}: ${STAGE[a.stage].label}. Open transaction`} />))}
+      </div>
       <div className="flex gap-4 text-xs">
         {labels.map((l, i) => (<span key={l + i} className="flex items-center gap-1"><i className="inline-block h-0.5 w-5" style={{ background: COLORS[i % 2] }} />{l}</span>))}
       </div>

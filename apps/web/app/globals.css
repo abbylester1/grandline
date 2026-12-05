@@ -248,3 +248,19 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 .gl-crew-zone, .gl-intro { background: color-mix(in srgb, var(--gl-panel-dark) 92%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-gold) 35%, transparent); }
 .gl-intro.gl-battle-reveal { padding-block: 3rem; background-image: linear-gradient(color-mix(in srgb, var(--gl-ink) 55%, transparent), color-mix(in srgb, var(--gl-ink) 80%, transparent)), url("/brand/art/winner-chest.jpg"); background-size: cover; background-position: center; border: 2px solid var(--gl-gold); }
 .gl-drawer__panel { border-left: 4px double var(--gl-gold); }
+
+/* Glowing trade markers on the NAV chart: one per on-chain action, click opens its detail. */
+.gl-marker { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--gl-paper); background: var(--gl-gold); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--gl-gold) 70%, transparent); cursor: pointer; transition: transform .15s; }
+.gl-marker--a { border-color: var(--gl-crimson-on-dark); }
+.gl-marker--b { border-color: var(--gl-horizon-on-dark); }
+.gl-marker--bad { background: var(--gl-crimson-on-dark); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--gl-crimson-on-dark) 70%, transparent); }
+.gl-marker--pending { animation: gl-marker-glow 1.6s ease-in-out infinite; }
+.gl-marker:hover, .gl-marker:focus-visible { transform: scale(1.4); }
+@keyframes gl-marker-glow { 50% { box-shadow: 0 0 12px 5px color-mix(in srgb, var(--gl-gold) 80%, transparent); } }
+
+/* Ribbon tabs: the selected tab is a parchment ribbon with notched tail. */
+.gl-tabs { gap: .35rem; padding: .4rem .4rem 0; }
+.gl-tabs button { position: relative; border: 1px solid var(--gl-muted-ink); border-bottom: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 10px) 82%, 10px 82%, 0 100%); padding-bottom: .8rem; transition: color .15s, background .15s; }
+.gl-tabs button:hover { color: var(--gl-paper); background: var(--gl-panel-dark-3); }
+.gl-tabs button.is-active { background: linear-gradient(var(--gl-paper), color-mix(in srgb, var(--gl-gold) 25%, var(--gl-paper))); border-color: var(--gl-gold); }
+@media (prefers-reduced-motion: reduce) { .gl-marker--pending { animation: none; } .gl-marker { transition: none; } }

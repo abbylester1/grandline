@@ -141,7 +141,8 @@ export default function Arena() {
             fresh={!!latestFor(crews[0].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
           <section className="gl-center" aria-label="Net return by round">
             <div className="text-xs uppercase tracking-wider text-line">Net return by round · reconciled snapshots</div>
-            <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={crews.map((c) => c.name)} />
+            <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={crews.map((c) => c.name)}
+              crewIds={crews.map((c) => c.id)} actions={actions} onInspect={setOpen} />
             <p className="mt-2 text-xs text-line">NAV marks WETH at the battle pool&apos;s price. On this thin testnet pool a crew&apos;s own buys move that price.</p>
           </section>
           {crews[1] && <CrewStage crew={crews[1]} side="B" portfolio={P[1] ?? null} action={latestFor(crews[1].id)} startNav={P[1]?.start_nav}
