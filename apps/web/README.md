@@ -16,6 +16,9 @@ node e2e/demo.js ../../docs/screens
 
 Demo path: log in as two demo captains (`alice`, `bob`) → each builds a crew → alice creates a battle → both join → alice starts, runs rounds, ends and settles → bounty poster.
 
+## Deploy
+Vercel project with Root Directory `apps/web`; see `docs/DEPLOY_VERCEL.md`.
+
 ## Config
 - `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`)
 - `NEXT_PUBLIC_PRIVY_APP_ID`: when set, Privy login replaces demo auth. The API then needs `PRIVY_APP_ID` and `PRIVY_VERIFICATION_KEY`.

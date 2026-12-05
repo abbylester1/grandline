@@ -1,29 +1,32 @@
 from __future__ import annotations
 
+import json
+import os
+import uuid
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-import threading
-
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from grandline.battle import Battle, BattleError, SettlementBlocked
 from grandline.graph import UNIT
 from grandline.schemas import BattleRules, BattleStatus
-
-from .auth import TokenVerifier, current_user, get_db
-from .engine import EngineFactory, MockEngineFactory
 from grandline_ens.names import InvalidName
 from grandline_ens.reader import EnsReader, discover_agent, verify_captain
 
-from .models import (Agent, AgentEconomy, BattleCrew, BattleRow, Base, Crew, PortfolioSnapshot, TradeProposalRow, TradeRow, User)
+from .auth import TokenVerifier, current_user, get_store
+from .engine import EngineFactory, MockEngineFactory, dump_engine, load_engine
+from .events import lifecycle, normalize_round, scrub
+from .txwatch import refresh
+from .store import MemoryStore, Store
 
 ROLES = ("navigator", "trader", "riskmaster")
+# Action feed format version; bumping it rebuilds every battle's feed from engine state on its next save.
+FEED = "v3"
+LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed request cannot hold a battle forever
 
 
 class CrewCreate(BaseModel):
@@ -56,271 +59,402 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def create_app(verifier: TokenVerifier, database_url: str = "sqlite://", factory: EngineFactory | None = None,
+def create_app(verifier: TokenVerifier, store: Store | None = None, factory: EngineFactory | None = None,
                ens: EnsReader | None = None, clock: Callable[[], datetime] = utcnow,
-               cors_origins: list[str] | None = None) -> FastAPI:
+               cors_origins: list[str] | None = None, round_interval_seconds: int | None = None,
+               max_catchup_rounds: int = 5) -> FastAPI:
+    """`round_interval_seconds`: when set, reading a battle first runs any rounds that are due (one per interval
+    since start). This replaces a scheduler, which Vercel's Hobby plan cannot run more than once a day."""
     app = FastAPI(title="GRANDLINE API")
     if cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_methods=["*"], allow_headers=["*"])
-    kw = {"connect_args": {"check_same_thread": False}, "poolclass": StaticPool} if database_url.startswith("sqlite") else {}
-    engine_db = create_engine(database_url, **kw)
-    Base.metadata.create_all(engine_db)
-    app.state.session_factory = sessionmaker(engine_db, expire_on_commit=False)
-    app.state.db_lock = threading.Lock() if database_url.startswith("sqlite") else None
+    app.state.store = store if store is not None else MemoryStore()
     app.state.verifier = verifier
     app.state.factory = factory or MockEngineFactory()
     app.state.clock = clock
     app.state.ens = ens
-    app.state.engines: dict[int, Battle] = {}      # live engines (in-memory; see README limitation)
-    app.state.persisted: dict[tuple[int, str], dict] = {}
 
     # ---------- helpers ----------
-    def battle_or_404(db: Session, battle_id: int) -> BattleRow:
-        row = db.get(BattleRow, battle_id)
+    def battle_or_404(s: Store, battle_id: int) -> dict:
+        row = s.get(f"battle:{battle_id}")
         if not row:
             raise HTTPException(404, "battle not found")
         return row
 
-    def require_creator(row: BattleRow, user: User) -> None:
-        if row.creator_id != user.id:
+    def crew_or_404(s: Store, crew_id: str) -> dict:
+        crew = s.get(f"crew:{crew_id}")
+        if not crew:
+            raise HTTPException(404, "crew not found")
+        return crew
+
+    def require_creator(row: dict, user: dict) -> None:
+        if row["creator_id"] != user["id"]:
             raise HTTPException(403, "only the battle creator can do this")
 
-    def engine_for(battle_id: int) -> Battle:
-        eng = app.state.engines.get(battle_id)
-        if eng is None:
-            raise HTTPException(409, "battle engine not running")
-        return eng
+    def rules_for(row: dict) -> BattleRules:
+        cfg = row["risk_configuration"]
+        return BattleRules(
+            battle_id=row["id"], status=BattleStatus.ACTIVE, start_time=datetime.fromisoformat(row["start_time"]),
+            end_time=datetime.fromisoformat(row["end_time"]), allowed_tokens=frozenset(cfg["allowed_tokens"]),
+            pool_id=row["pool_id"], max_trade_amount=cfg["max_trade_usdc"] * UNIT, max_slippage_bps=cfg["max_slippage_bps"],
+            max_drawdown_bps=cfg["max_drawdown_bps"], max_daily_loss_bps=cfg["max_daily_loss_bps"],
+            quote_ttl_seconds=cfg["quote_ttl_seconds"])
 
-    def persist(db: Session, row: BattleRow, eng: Battle) -> None:
+    def build_engine(row: dict) -> Battle:
+        starting = {"USDC": int(row["starting_capital"]), "WETH": 0}
+        return app.state.factory.build(rules_for(row), [c["crew_id"] for c in row["crews"]], starting, app.state.clock)
+
+    def saved_engine(s: Store, battle_id: int) -> dict | None:
+        return s.get(f"engine:{battle_id}")
+
+    @contextmanager
+    def battle_lock(s: Store, battle_id: int, wait: bool):
+        key = f"lock:battle:{battle_id}"
+        token = s.acquire(key, LOCK_TTL)
+        if not token:
+            if wait:
+                raise HTTPException(409, "battle is busy, retry")
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            s.release(key, token)
+
+    def open_engine(s: Store, row: dict) -> Battle:
+        d = saved_engine(s, row["id"])
+        if d is None:
+            raise HTTPException(409, "battle engine not running")
+        return load_engine(build_engine(row), d["engine"])
+
+    def save_engine(s: Store, row: dict, eng: Battle) -> None:
+        """Save the engine, and record new trades/proposals since the last save (marks make this idempotent)."""
+        prev = saved_engine(s, row["id"]) or {}
+        marks = prev.get("marks", {})
+        # Separate marker for the action feed, so battles saved before the feed existed backfill on their next save.
+        fmarks = prev.get(f"feed_marks_{FEED}", {})
         for cid, c in eng.crews.items():
-            mark = app.state.persisted.setdefault((row.id, cid), {"events": 0, "snaps": 0})
-            for s in c.snapshots[mark["snaps"]:]:
-                db.add(PortfolioSnapshot(battle_id=row.id, crew_id=cid, round=s["round"],
-                                         timestamp=datetime.fromisoformat(s["timestamp"]), nav=s["nav"],
-                                         net_return=s["net_return_pct"], drawdown_bps=s["drawdown_bps"]))
-            mark["snaps"] = len(c.snapshots)
             events = c.runner.state().get("events", [])
-            new = events[mark["events"]:]
-            mark["events"] = len(events)
+            new = events[marks.get(cid, 0):]
+            marks[cid] = len(events)
+            fnew = events[fmarks.get(cid, 0):]
+            fmarks[cid] = len(events)
             by_round: dict[int, dict] = {}
             for e in new:
-                r = by_round.setdefault(e["round"], {})
-                r[e["type"]] = e
+                by_round.setdefault(e["round"], {})[e["type"]] = e
+            snaps = {x["round"]: x for x in c.snapshots}
+            for rnd in sorted({e["round"] for e in fnew}):
+                evs, txs = normalize_round(row["id"], cid, rnd, [e for e in fnew if e["round"] == rnd], snaps.get(rnd),
+                                           row["chain_id"], chain_meta()["executors"].get(cid), app.state.clock())
+                for e in evs:
+                    s.rpush(f"battle_events:{FEED}:{row['id']}", e)
+                for t in txs:
+                    s.set(f"battle_tx:{FEED}:{row['id']}:{t['execution_id']}", t)
+                    s.rpush(f"battle_txids:{FEED}:{row['id']}", t["execution_id"])
             for rnd, ev in by_round.items():
                 if "PROPOSAL" in ev:
                     decision = ev.get("APPROVED") or ev.get("REJECTED") or {}
-                    sig = ev.get("SIGNAL")
                     prop = {k: v for k, v in ev["PROPOSAL"].items() if k not in ("round", "crew_id", "type")}
-                    db.add(TradeProposalRow(
-                        battle_id=row.id, crew_id=cid, round=rnd, navigator_signal=sig, trade_proposal=prop,
-                        risk_decision={"decision": "APPROVE" if "APPROVED" in ev else "REJECT", "reason": decision.get("reason")},
-                        rejection_reason=ev["REJECTED"]["reason"] if "REJECTED" in ev else None))
+                    s.rpush(f"crew_proposals:{cid}", {
+                        "battle_id": row["id"], "round": rnd, "signal": ev.get("SIGNAL"), "proposal": prop,
+                        "decision": {"decision": "APPROVE" if "APPROVED" in ev else "REJECT", "reason": decision.get("reason")},
+                        "rejection_reason": ev["REJECTED"]["reason"] if "REJECTED" in ev else None})
                 if "TRADE_CONFIRMED" in ev:
                     t = ev["TRADE_CONFIRMED"]
-                    db.add(TradeRow(transaction_hash=t["tx_hash"], battle_id=row.id, crew_id=cid, round=rnd,
-                                    token_in=t["token_in"], token_out=t["token_out"], amount_in=t["amount_in"],
-                                    amount_out=t["amount_out"], gas_cost=t["gas_cost"], timestamp=app.state.clock()))
-        db.commit()
+                    s.rpush(f"crew_trades:{cid}", {
+                        "tx_hash": t["tx_hash"], "battle_id": row["id"], "round": rnd, "token_in": t["token_in"],
+                        "token_out": t["token_out"], "amount_in": t["amount_in"], "amount_out": t["amount_out"],
+                        "gas_cost": t["gas_cost"], "status": "CONFIRMED", "timestamp": app.state.clock().isoformat()})
+        s.set(f"engine:{row['id']}", {"engine": dump_engine(eng), "marks": marks, f"feed_marks_{FEED}": fmarks})
 
-    def board(db: Session, row: BattleRow) -> list[dict]:
-        eng = app.state.engines.get(row.id)
-        if eng and eng.crews:
-            return eng.leaderboard()
-        snaps = db.scalars(select(PortfolioSnapshot).where(PortfolioSnapshot.battle_id == row.id)
-                           .order_by(PortfolioSnapshot.round)).all()
-        last: dict[str, PortfolioSnapshot] = {s.crew_id: s for s in snaps}
-        return sorted(({"crew_id": k, "nav": v.nav, "net_return_pct": v.net_return, "max_drawdown_bps": 0}
-                       for k, v in last.items()), key=lambda r: -r["net_return_pct"])
+    def due_rounds(row: dict, done: int) -> int:
+        start, end = datetime.fromisoformat(row["start_time"]), datetime.fromisoformat(row["end_time"])
+        now = min(app.state.clock(), end - timedelta(microseconds=1))
+        return max(0, int((now - start).total_seconds() // round_interval_seconds) - done)
+
+    def advance(s: Store, row: dict) -> None:
+        """Lazy scheduler: run rounds that are due. Never blocks a read; another request may already be advancing."""
+        if not round_interval_seconds or row["status"] != "ACTIVE" or app.state.clock() >= datetime.fromisoformat(row["end_time"]):
+            return
+        d = saved_engine(s, row["id"])
+        if d is None or due_rounds(row, d["engine"]["battle"]["round"]) == 0:
+            return
+        with battle_lock(s, row["id"], wait=False) as got:
+            if not got:
+                return
+            eng = open_engine(s, row)
+            # Capped so one request finishes well inside the function time limit; later reads catch up the rest.
+            for _ in range(min(due_rounds(row, eng.round), max_catchup_rounds)):
+                eng.run_round()
+            save_engine(s, row, eng)
+
+    def leaderboard_rows(s: Store, row: dict) -> list[dict]:
+        d = saved_engine(s, row["id"])
+        if not d:
+            return []
+        rows = []
+        for cid, c in d["engine"]["battle"]["crews"].items():
+            snaps = c["snapshots"]
+            last = snaps[-1] if snaps else None
+            rows.append({"crew_id": cid, "nav": last["nav"] if last else None,
+                         "net_return_pct": last["net_return_pct"] if last else None,
+                         "max_drawdown_bps": Battle._max_dd(snaps)})
+        return sorted(rows, key=lambda r: (-(r["net_return_pct"] or 0), r["max_drawdown_bps"]))
+
+    def latest_crew_state(s: Store, crew_id: str) -> tuple[dict, dict] | None:
+        """(crew state, snapshots holder) from the most recent battle this crew entered that has an engine."""
+        for bid in reversed(s.lrange(f"crew_battles:{crew_id}")):
+            d = saved_engine(s, bid)
+            if d and crew_id in d["engine"]["battle"]["crews"]:
+                return d["engine"]["battle"]["crews"][crew_id]["state"], d["engine"]["battle"]["crews"][crew_id]
+        return None
 
     # ---------- crews ----------
     @app.post("/crews", status_code=201)
-    def create_crew(body: CrewCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        import uuid
-        crew = Crew(id=uuid.uuid4().hex, captain_id=user.id, crew_name=body.crew_name, emblem=body.emblem,
-                    agent_configuration={"preset": "default"})
-        crew.agents = [Agent(agent_role=r, status="IDLE", configuration={"preset": "default"}) for r in ROLES]
-        db.add(crew)
-        db.commit()
-        return {"id": crew.id, "crew_name": crew.crew_name, "captain_id": user.id, "agents": list(ROLES)}
+    def create_crew(body: CrewCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        crew = {"id": uuid.uuid4().hex, "captain_id": user["id"], "crew_name": body.crew_name, "emblem": body.emblem,
+                "agent_configuration": {"preset": "default"},
+                "agents": [{"agent_role": r, "status": "IDLE", "configuration": {"preset": "default"},
+                            "hedera_account_id": None} for r in ROLES]}
+        s.set(f"crew:{crew['id']}", crew)
+        s.rpush(f"captain_crews:{user['id']}", crew["id"])
+        return {"id": crew["id"], "crew_name": crew["crew_name"], "captain_id": user["id"], "agents": list(ROLES)}
 
     @app.get("/crews/{crew_id}/agents")
-    def crew_agents(crew_id: str, db: Session = Depends(get_db)):
-        crew = db.get(Crew, crew_id)
-        if not crew:
-            raise HTTPException(404, "crew not found")
+    def crew_agents(crew_id: str, s: Store = Depends(get_store)):
+        crew = crew_or_404(s, crew_id)
         latest: dict[str, dict] = {}
-        for bid, eng in app.state.engines.items():
-            if crew_id in eng.crews:
-                st = eng.crews[crew_id].runner.state()
-                evs = st.get("events", [])
-                kinds = {"navigator": ("SIGNAL", "AGENT_ERROR"), "trader": ("PROPOSAL", "NO_TRADE"),
-                         "riskmaster": ("APPROVED", "REJECTED", "BLOCKED_AT_EXECUTOR")}
-                for role, ks in kinds.items():
-                    hit = [e for e in evs if e["type"] in ks]
-                    latest[role] = {"last_event": hit[-1] if hit else None, "halted": bool(st.get("halted"))}
-        return [{"role": a.agent_role, "status": "HALTED" if latest.get(a.agent_role, {}).get("halted") else a.status,
-                 "last_event": latest.get(a.agent_role, {}).get("last_event"), "hedera_account_id": a.hedera_account_id}
-                for a in crew.agents]
+        found = latest_crew_state(s, crew_id)
+        if found:
+            st = found[0]
+            evs = st.get("events", [])
+            kinds = {"navigator": ("SIGNAL", "AGENT_ERROR"), "trader": ("PROPOSAL", "NO_TRADE", "EXECUTION_FAILED"),
+                     "riskmaster": ("APPROVED", "REJECTED", "BLOCKED_AT_EXECUTOR")}
+            for role, ks in kinds.items():
+                hit = [e for e in evs if e["type"] in ks]
+                latest[role] = {"last_event": hit[-1] if hit else None, "halted": bool(st.get("halted"))}
+        return [{"role": a["agent_role"], "status": "HALTED" if latest.get(a["agent_role"], {}).get("halted") else a["status"],
+                 "last_event": latest.get(a["agent_role"], {}).get("last_event"), "hedera_account_id": a["hedera_account_id"]}
+                for a in crew["agents"]]
 
     @app.get("/crews/{crew_id}/trades")
-    def crew_trades(crew_id: str, db: Session = Depends(get_db)):
-        rows = db.scalars(select(TradeRow).where(TradeRow.crew_id == crew_id).order_by(TradeRow.id)).all()
-        props = db.scalars(select(TradeProposalRow).where(TradeProposalRow.crew_id == crew_id).order_by(TradeProposalRow.id)).all()
-        return {"trades": [{"tx_hash": t.transaction_hash, "battle_id": t.battle_id, "round": t.round, "token_in": t.token_in,
-                            "token_out": t.token_out, "amount_in": t.amount_in, "amount_out": t.amount_out,
-                            "gas_cost": t.gas_cost, "status": t.status} for t in rows],
-                "proposals": [{"battle_id": p.battle_id, "round": p.round, "signal": p.navigator_signal,
-                               "proposal": p.trade_proposal, "decision": p.risk_decision,
-                               "rejection_reason": p.rejection_reason} for p in props]}
+    def crew_trades(crew_id: str, s: Store = Depends(get_store)):
+        return {"trades": [{k: v for k, v in t.items() if k != "timestamp"} for t in s.lrange(f"crew_trades:{crew_id}")],
+                "proposals": s.lrange(f"crew_proposals:{crew_id}")}
 
     @app.get("/crews/{crew_id}/portfolio")
-    def crew_portfolio(crew_id: str, db: Session = Depends(get_db)):
-        for eng in app.state.engines.values():
-            if crew_id in eng.crews:
-                st = eng.crews[crew_id].runner.state()
-                p = st["portfolio"]
-                return {"crew_id": crew_id, "balances": p["balances"], "nav": p["nav"], "start_nav": p["start_nav"],
-                        "net_return_pct": (p["nav"] - p["start_nav"]) / p["start_nav"] * 100, "halted": bool(st.get("halted")),
-                        "snapshots": eng.snapshots(crew_id)}
-        snaps = db.scalars(select(PortfolioSnapshot).where(PortfolioSnapshot.crew_id == crew_id)
-                           .order_by(PortfolioSnapshot.id)).all()
-        if not snaps:
+    def crew_portfolio(crew_id: str, s: Store = Depends(get_store)):
+        found = latest_crew_state(s, crew_id)
+        if not found:
             raise HTTPException(404, "no portfolio for crew")
-        return {"crew_id": crew_id, "nav": snaps[-1].nav, "net_return_pct": snaps[-1].net_return,
-                "snapshots": [{"round": s.round, "nav": s.nav, "net_return_pct": s.net_return} for s in snaps]}
+        st, holder = found
+        p = st["portfolio"]
+        return {"crew_id": crew_id, "balances": p["balances"], "nav": p["nav"], "start_nav": p["start_nav"],
+                "net_return_pct": (p["nav"] - p["start_nav"]) / p["start_nav"] * 100, "halted": bool(st.get("halted")),
+                "snapshots": list(holder["snapshots"])}
 
     # ---------- battles ----------
     @app.post("/battles", status_code=201)
-    def create_battle(body: BattleCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = BattleRow(creator_id=user.id, status="CREATED", chain_id=body.chain_id, pool_id=body.pool_id,
-                        starting_capital=str(body.starting_capital_usdc * UNIT), risk_configuration=body.model_dump())
-        db.add(row)
-        db.commit()
-        return {"id": row.id, "status": row.status}
+    def create_battle(body: BattleCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        bid = s.incr("seq:battle")
+        row = {"id": bid, "creator_id": user["id"], "status": "CREATED", "chain_id": body.chain_id, "pool_id": body.pool_id,
+               "starting_capital": str(body.starting_capital_usdc * UNIT), "start_time": None, "end_time": None,
+               "risk_configuration": body.model_dump(), "winner_crew_id": None, "result": None, "crews": []}
+        s.set(f"battle:{bid}", row)
+        s.rpush("battles", bid)
+        return {"id": bid, "status": row["status"]}
 
     @app.post("/battles/{battle_id}/crews")
-    def register_crew(battle_id: int, body: RegisterCrew, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = battle_or_404(db, battle_id)
-        crew = db.get(Crew, body.crew_id)
-        if not crew:
-            raise HTTPException(404, "crew not found")
-        if crew.captain_id != user.id:
-            raise HTTPException(403, "you are not this crew's captain")
-        if row.status != "CREATED":
-            raise HTTPException(409, f"battle is {row.status}")
-        existing = db.scalars(select(BattleCrew).where(BattleCrew.battle_id == row.id).order_by(BattleCrew.id)).all()
-        if any(bc.crew_id == crew.id for bc in existing):
-            raise HTTPException(409, "crew already registered")
-        if any(db.get(Crew, bc.crew_id).captain_id == user.id for bc in existing):
-            raise HTTPException(409, "a captain cannot enter both sides of a battle")
-        db.add(BattleCrew(battle_id=row.id, crew_id=crew.id, starting_balance=row.starting_capital))
-        if len(existing) + 1 == 2:
-            row.status = "CREWS_REGISTERED"
-        db.commit()
-        return {"battle_id": row.id, "status": row.status, "crews": len(existing) + 1}
+    def register_crew(battle_id: int, body: RegisterCrew, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            crew = crew_or_404(s, body.crew_id)
+            if crew["captain_id"] != user["id"]:
+                raise HTTPException(403, "you are not this crew's captain")
+            if row["status"] != "CREATED":
+                raise HTTPException(409, f"battle is {row['status']}")
+            existing = row["crews"]
+            if any(bc["crew_id"] == crew["id"] for bc in existing):
+                raise HTTPException(409, "crew already registered")
+            if any(s.get(f"crew:{bc['crew_id']}")["captain_id"] == user["id"] for bc in existing):
+                raise HTTPException(409, "a captain cannot enter both sides of a battle")
+            existing.append({"crew_id": crew["id"], "starting_balance": row["starting_capital"], "final_balance": None})
+            if len(existing) == 2:
+                row["status"] = "CREWS_REGISTERED"
+            s.set(f"battle:{battle_id}", row)
+            s.rpush(f"crew_battles:{crew['id']}", battle_id)
+        return {"battle_id": battle_id, "status": row["status"], "crews": len(existing)}
 
     @app.post("/battles/{battle_id}/start")
-    def start_battle(battle_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = battle_or_404(db, battle_id)
-        require_creator(row, user)
-        if row.status != "CREWS_REGISTERED":
-            raise HTTPException(409, f"cannot start from {row.status}")
-        cfg = row.risk_configuration
-        now = app.state.clock()
-        rules = BattleRules(
-            battle_id=row.id, status=BattleStatus.ACTIVE, start_time=now, end_time=now + timedelta(seconds=cfg["duration_seconds"]),
-            allowed_tokens=frozenset(cfg["allowed_tokens"]), pool_id=row.pool_id, max_trade_amount=cfg["max_trade_usdc"] * UNIT,
-            max_slippage_bps=cfg["max_slippage_bps"], max_drawdown_bps=cfg["max_drawdown_bps"],
-            max_daily_loss_bps=cfg["max_daily_loss_bps"], quote_ttl_seconds=cfg["quote_ttl_seconds"])
-        crew_ids = [bc.crew_id for bc in db.scalars(select(BattleCrew).where(BattleCrew.battle_id == row.id).order_by(BattleCrew.id)).all()]
-        starting = {"USDC": int(row.starting_capital), "WETH": 0}
-        eng = app.state.factory.build(rules, crew_ids, starting, app.state.clock)
-        eng.start()
-        app.state.engines[row.id] = eng
-        row.status, row.start_time, row.end_time = "ACTIVE", rules.start_time, rules.end_time
-        persist(db, row, eng)
-        return {"id": row.id, "status": row.status, "end_time": rules.end_time.isoformat()}
+    def start_battle(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            if row["status"] != "CREWS_REGISTERED":
+                raise HTTPException(409, f"cannot start from {row['status']}")
+            now = app.state.clock()
+            row["start_time"] = now.isoformat()
+            row["end_time"] = (now + timedelta(seconds=row["risk_configuration"]["duration_seconds"])).isoformat()
+            eng = build_engine(row)
+            want = {"USDC": int(row["starting_capital"]), "WETH": 0}
+            for cid, c in eng.crews.items():  # engine bookkeeping starts from `want`; the executor must really hold it
+                have = c.runner.deps.executor.chain
+                if any(have.get(k, 0) != v for k, v in want.items()):
+                    raise HTTPException(409, f"crew {cid} executor holds {have}, battle expects {want}")
+            eng.start()
+            row["status"] = "ACTIVE"
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_started", "Battle started", now,
+                                                            {"end_time": row["end_time"]}))
+            save_engine(s, row, eng)
+            s.set(f"battle:{battle_id}", row)
+        return {"id": battle_id, "status": row["status"], "end_time": row["end_time"]}
 
     @app.post("/battles/{battle_id}/rounds")
-    def run_round(battle_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = battle_or_404(db, battle_id)
-        require_creator(row, user)
-        eng = engine_for(battle_id)
-        try:
-            eng.run_round()
-        except BattleError as exc:
-            raise HTTPException(409, str(exc))
-        persist(db, row, eng)
+    def run_round(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            eng = open_engine(s, row)
+            try:
+                eng.run_round()
+            except BattleError as exc:
+                raise HTTPException(409, str(exc))
+            save_engine(s, row, eng)
         return {"round": eng.round, "leaderboard": eng.leaderboard()}
 
     @app.post("/battles/{battle_id}/end")
-    def end_battle(battle_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = battle_or_404(db, battle_id)
-        require_creator(row, user)
-        try:
-            engine_for(battle_id).end()
-        except BattleError as exc:
-            raise HTTPException(409, str(exc))
-        row.status = "SETTLING"
-        db.commit()
-        return {"id": row.id, "status": row.status}
+    def end_battle(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            eng = open_engine(s, row)
+            try:
+                eng.end()
+            except BattleError as exc:
+                raise HTTPException(409, str(exc))
+            save_engine(s, row, eng)
+            row["status"] = "SETTLING"
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_settling", "Trading closed; settling", app.state.clock()))
+            s.set(f"battle:{battle_id}", row)
+        return {"id": battle_id, "status": row["status"]}
 
     @app.post("/battles/{battle_id}/settle")
-    def settle_battle(battle_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-        row = battle_or_404(db, battle_id)
-        require_creator(row, user)
-        eng = engine_for(battle_id)
-        try:
-            res = eng.settle()
-        except SettlementBlocked as exc:
-            raise HTTPException(409, f"settlement blocked: {exc}")
-        except BattleError as exc:
-            raise HTTPException(409, str(exc))
-        persist(db, row, eng)
-        row.status, row.winner_crew_id = "COMPLETED", res.winner
-        row.result = {"winner": res.winner, "valuation_prices": res.valuation_prices, "valuation_time": res.valuation_time.isoformat(),
-                      "crews": {k: {**vars(v), "final_balances": {t: str(b) for t, b in v.final_balances.items()}} for k, v in res.crews.items()}}
-        for bc in db.scalars(select(BattleCrew).where(BattleCrew.battle_id == row.id)).all():
-            bc.final_balance = str(res.crews[bc.crew_id].final_balances.get("USDC", 0))
-        db.commit()
-        return row.result
+    def settle_battle(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            eng = open_engine(s, row)
+            try:
+                res = eng.settle()
+            except SettlementBlocked as exc:
+                save_engine(s, row, eng)  # keep the HALTED state the failed reconciliation recorded
+                raise HTTPException(409, f"settlement blocked: {exc}")
+            except BattleError as exc:
+                raise HTTPException(409, str(exc))
+            save_engine(s, row, eng)
+            row["status"], row["winner_crew_id"] = "COMPLETED", res.winner
+            row["result"] = {"winner": res.winner, "valuation_prices": res.valuation_prices,
+                             "valuation_time": res.valuation_time.isoformat(),
+                             "crews": {k: {**vars(v), "final_balances": {t: str(b) for t, b in v.final_balances.items()}}
+                                       for k, v in res.crews.items()}}
+            for bc in row["crews"]:
+                bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
+            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_completed", "Final valuation done; winner decided",
+                                                            app.state.clock(), {"winner": res.winner}))
+            s.set(f"battle:{battle_id}", row)
+        return row["result"]
 
-    def crew_detail(db: Session, crew_id: str) -> dict:
-        c = db.get(Crew, crew_id)
-        cap = db.get(User, c.captain_id)
-        return {"id": c.id, "name": c.crew_name, "emblem": c.emblem,
-                "captain": {"id": cap.id, "display_name": cap.display_name, "ens_name": cap.ens_name,
-                            "wallet_address": cap.wallet_address}}
+    def crew_detail(s: Store, crew_id: str) -> dict:
+        c = s.get(f"crew:{crew_id}")
+        cap = s.get(f"user:{c['captain_id']}")
+        return {"id": c["id"], "name": c["crew_name"], "emblem": c["emblem"],
+                "captain": {"id": cap["id"], "display_name": cap["display_name"], "ens_name": cap["ens_name"],
+                            "wallet_address": cap["wallet_address"]}}
 
     def execution_mode() -> str:
-        return "mock" if type(app.state.factory).__name__.endswith(("MockEngineFactory", "DemoFactory")) or \
-            isinstance(app.state.factory, MockEngineFactory) else "onchain"
+        # The arena's MOCK banner and SIMULATED poster stay on until trades really go through the chain.
+        return "onchain" if getattr(app.state.factory, "executor", None) else "mock"
 
     @app.get("/battles")
-    def list_battles(db: Session = Depends(get_db)):
-        rows = db.scalars(select(BattleRow).order_by(BattleRow.id.desc()).limit(30)).all()
+    def list_battles(s: Store = Depends(get_store)):
         out = []
-        for r in rows:
-            ids = [bc.crew_id for bc in db.scalars(select(BattleCrew).where(BattleCrew.battle_id == r.id).order_by(BattleCrew.id)).all()]
-            out.append({"id": r.id, "status": r.status, "creator_id": r.creator_id, "winner": r.winner_crew_id,
-                        "crew_details": [crew_detail(db, i) for i in ids], "starting_capital": r.starting_capital,
-                        "duration_seconds": r.risk_configuration["duration_seconds"]})
+        for bid in list(reversed(s.lrange("battles")))[:30]:
+            r = s.get(f"battle:{bid}")
+            out.append({"id": r["id"], "status": r["status"], "creator_id": r["creator_id"], "winner": r["winner_crew_id"],
+                        "crew_details": [crew_detail(s, bc["crew_id"]) for bc in r["crews"]],
+                        "starting_capital": r["starting_capital"], "duration_seconds": r["risk_configuration"]["duration_seconds"]})
         return out
 
     @app.get("/battles/{battle_id}")
-    def get_battle(battle_id: int, db: Session = Depends(get_db)):
-        row = battle_or_404(db, battle_id)
-        crews = db.scalars(select(BattleCrew).where(BattleCrew.battle_id == row.id).order_by(BattleCrew.id)).all()
-        return {"mode": execution_mode(), "creator_id": row.creator_id, "round": getattr(app.state.engines.get(row.id), "round", 0),
-                "crew_details": [crew_detail(db, bc.crew_id) for bc in crews], "server_time": app.state.clock().isoformat(),
-                "id": row.id, "status": row.status, "chain_id": row.chain_id, "pool_id": row.pool_id,
-                "starting_capital": row.starting_capital, "start_time": row.start_time, "end_time": row.end_time,
-                "rules": row.risk_configuration, "crews": [bc.crew_id for bc in crews], "winner": row.winner_crew_id}
+    def get_battle(battle_id: int, s: Store = Depends(get_store)):
+        row = battle_or_404(s, battle_id)
+        advance(s, row)
+        d = saved_engine(s, battle_id)
+        return {"mode": execution_mode(), "creator_id": row["creator_id"],
+                "round": d["engine"]["battle"]["round"] if d else 0,
+                "crew_details": [crew_detail(s, bc["crew_id"]) for bc in row["crews"]],
+                "server_time": app.state.clock().isoformat(), "round_interval_seconds": round_interval_seconds,
+                "id": row["id"], "status": row["status"], "chain_id": row["chain_id"], "pool_id": row["pool_id"],
+                "starting_capital": row["starting_capital"], "start_time": row["start_time"], "end_time": row["end_time"],
+                "rules": row["risk_configuration"], "crews": [bc["crew_id"] for bc in row["crews"]],
+                "winner": row["winner_crew_id"]}
+
+    def chain_meta() -> dict:
+        e = os.environ
+        return {"executors": json.loads(e.get("GRANDLINE_EXECUTORS", "{}")),
+                "onchain_battles": json.loads(e.get("GRANDLINE_ONCHAIN_BATTLES", "{}")),
+                "hook": e.get("GRANDLINE_HOOK_ADDRESS"), "pool_id": e.get("GRANDLINE_POOL_ID"),
+                "rpc": e.get("GRANDLINE_RPC_URL"), "confirmations": int(e.get("GRANDLINE_CONFIRMATIONS", "3")),
+                "explorer_tx": e.get("GRANDLINE_EXPLORER_TX_URL", "https://sepolia.basescan.org/tx/"),
+                "tokens": [{"symbol": e.get(f"GRANDLINE_TOKEN{i}", d), "address": e.get(f"GRANDLINE_TOKEN{i}_ADDRESS"),
+                            "decimals": int(e.get(f"GRANDLINE_DECIMALS{i}", dd))} for i, d, dd in ((0, "USDC", "6"), (1, "WETH", "18"))],
+                "symbols": {a.lower(): sym for a, sym in ((e.get("GRANDLINE_TOKEN0_ADDRESS"), e.get("GRANDLINE_TOKEN0", "USDC")),
+                                                         (e.get("GRANDLINE_TOKEN1_ADDRESS"), e.get("GRANDLINE_TOKEN1", "WETH"))) if a}}
+
+    @app.get("/battles/{battle_id}/events")
+    def battle_events(battle_id: int, after: int = 0, s: Store = Depends(get_store)):
+        """Append-only feed. `after` is the count already seen, so a poller never gets an event twice."""
+        row = battle_or_404(s, battle_id)
+        advance(s, row)
+        evs = s.lrange(f"battle_events:{FEED}:{battle_id}")
+        # Redact on read too: covers events stored before redaction existed.
+        return {"events": [scrub(e) for e in evs[after:]], "next": len(evs), "server_time": app.state.clock().isoformat()}
+
+    @app.get("/battles/{battle_id}/transactions")
+    def battle_transactions(battle_id: int, s: Store = Depends(get_store)):
+        """Every execution attempt, rechecked against the chain on read until it is settled."""
+        row = battle_or_404(s, battle_id)
+        meta = chain_meta()
+        onchain = execution_mode() == "onchain" and meta["rpc"]
+        rpc = None
+        if onchain:
+            from grandline.onchain import Rpc
+            rpc = Rpc(meta["rpc"])
+        out, now = [], app.state.clock()
+        for xid in s.lrange(f"battle_txids:{FEED}:{battle_id}"):
+            key = f"battle_tx:{FEED}:{battle_id}:{xid}"
+            rec = s.get(key)
+            if rec is None:
+                continue
+            if not onchain:
+                rec = {**rec, "state": "simulated", "settled": True}
+            elif not rec.get("settled"):
+                try:
+                    rec = refresh(rpc, rec, now, meta["confirmations"], 600, meta["symbols"])
+                    s.set(key, rec)
+                except Exception as exc:  # RPC down: say so; keep the last known state
+                    rec = {**rec, "check_error": f"chain unreachable: {type(exc).__name__}"}
+            out.append(scrub(rec))
+        return {"chain_id": row["chain_id"], "mode": execution_mode(), "confirmations_required": meta["confirmations"],
+                "explorer_tx": meta["explorer_tx"], "hook_address": meta["hook"], "pool_id": meta["pool_id"],
+                "onchain_battle_id": meta["onchain_battles"].get(str(battle_id)), "tokens": meta["tokens"], "transactions": out}
 
     @app.get("/battles/{battle_id}/leaderboard")
-    def leaderboard(battle_id: int, db: Session = Depends(get_db)):
-        row = battle_or_404(db, battle_id)
-        return {"status": row.status, "winner": row.winner_crew_id, "ranking": board(db, row), "result": row.result}
+    def leaderboard(battle_id: int, s: Store = Depends(get_store)):
+        row = battle_or_404(s, battle_id)
+        advance(s, row)
+        return {"status": row["status"], "winner": row["winner_crew_id"], "ranking": leaderboard_rows(s, row),
+                "result": row["result"]}
 
     # ---------- ENS ----------
     def need_ens() -> EnsReader:
@@ -329,17 +463,17 @@ def create_app(verifier: TokenVerifier, database_url: str = "sqlite://", factory
         return app.state.ens
 
     @app.post("/captains/me/ens")
-    def link_ens(body: EnsClaim, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    def link_ens(body: EnsClaim, s: Store = Depends(get_store), user: dict = Depends(current_user)):
         """Link an ENS name to the caller. It must resolve (live) to the caller's wallet; claims are never trusted."""
         reader = need_ens()
-        if not user.wallet_address:
+        if not user["wallet_address"]:
             raise HTTPException(400, "no wallet linked to this account")
         try:
-            user.ens_name = verify_captain(reader, body.name, user.wallet_address)
+            user["ens_name"] = verify_captain(reader, body.name, user["wallet_address"])
         except InvalidName as exc:
             raise HTTPException(422, str(exc))
-        db.commit()
-        return {"ens_name": user.ens_name, "wallet_address": user.wallet_address}
+        s.set(f"user:{user['id']}", user)
+        return {"ens_name": user["ens_name"], "wallet_address": user["wallet_address"]}
 
     @app.get("/ens/agents/{name}")
     def ens_agent(name: str):
@@ -351,38 +485,41 @@ def create_app(verifier: TokenVerifier, database_url: str = "sqlite://", factory
 
     # ---------- agent economy (Hedera) ----------
     @app.get("/crews/{crew_id}/economy")
-    def crew_economy(crew_id: str, db: Session = Depends(get_db)):
-        crew = db.get(Crew, crew_id)
-        if not crew:
-            raise HTTPException(404, "crew not found")
-        ids = {a.id: a.agent_role for a in crew.agents}
-        rows = db.scalars(select(AgentEconomy).where(AgentEconomy.agent_id.in_(ids)).order_by(AgentEconomy.id)).all()
-        rev = sum(int(r.amount_paid) for r in rows if r.direction == "REVENUE")
-        cost = sum(int(r.amount_paid) for r in rows if r.direction == "COST")
+    def crew_economy(crew_id: str, s: Store = Depends(get_store)):
+        crew_or_404(s, crew_id)
+        rows = s.lrange(f"crew_economy:{crew_id}")
+        rev = sum(int(r["amount_tinybar"]) for r in rows if r["direction"] == "REVENUE")
+        cost = sum(int(r["amount_tinybar"]) for r in rows if r["direction"] == "COST")
         return {"revenue_tinybar": str(rev), "cost_tinybar": str(cost), "net_tinybar": str(rev - cost),
-                "entries": [{"agent": ids[r.agent_id], "direction": r.direction, "counterparty": r.provider,
-                             "input_type": r.input_type, "amount_tinybar": r.amount_paid, "tx": r.transaction_hash,
-                             "hashscan_url": r.hashscan_url, "purpose": r.purpose, "chain": r.chain_id} for r in rows]}
+                "entries": [{k: r[k] for k in ("agent", "direction", "counterparty", "input_type", "amount_tinybar", "tx",
+                                               "hashscan_url", "purpose", "chain")} for r in rows]}
 
     @app.get("/me")
-    def me(db: Session = Depends(get_db), user: User = Depends(current_user)):
-        crews = db.scalars(select(Crew).where(Crew.captain_id == user.id)).all()
-        return {"id": user.id, "wallet_address": user.wallet_address, "ens_name": user.ens_name,
-                "display_name": user.display_name, "crews": [{"id": c.id, "name": c.crew_name, "emblem": c.emblem} for c in crews]}
+    def me(s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        crews = [s.get(f"crew:{cid}") for cid in s.lrange(f"captain_crews:{user['id']}")]
+        return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
+                "display_name": user["display_name"],
+                "crews": [{"id": c["id"], "name": c["crew_name"], "emblem": c["emblem"]} for c in crews]}
 
     # ---------- captains ----------
     @app.get("/captains/{captain_id}")
-    def captain(captain_id: str, db: Session = Depends(get_db)):
-        user = db.get(User, int(captain_id)) if captain_id.isdigit() else db.scalar(select(User).where(User.wallet_address == captain_id.lower()))
+    def captain(captain_id: str, s: Store = Depends(get_store)):
+        uid = int(captain_id) if captain_id.isdigit() else s.get(f"user_by_wallet:{captain_id.lower()}")
+        user = s.get(f"user:{uid}") if uid is not None else None
         if not user:
             raise HTTPException(404, "captain not found")
-        crews = db.scalars(select(Crew).where(Crew.captain_id == user.id)).all()
-        ids = {c.id for c in crews}
-        done = [b for b in db.scalars(select(BattleRow).where(BattleRow.status == "COMPLETED")).all()
-                if ids & set((b.result or {}).get("crews", {}))]
-        best = max((b.result["crews"][c]["net_return_pct"] for b in done for c in b.result["crews"] if c in ids), default=None)
-        return {"id": user.id, "wallet_address": user.wallet_address, "ens_name": user.ens_name, "display_name": user.display_name,
-                "crews": [{"id": c.id, "crew_name": c.crew_name} for c in crews],
-                "record": {"battles": len(done), "wins": sum(1 for b in done if b.winner_crew_id in ids), "best_net_return_pct": best}}
+        crews = [s.get(f"crew:{cid}") for cid in s.lrange(f"captain_crews:{user['id']}")]
+        ids = {c["id"] for c in crews}
+        done = []
+        for bid in {b for cid in ids for b in s.lrange(f"crew_battles:{cid}")}:
+            b = s.get(f"battle:{bid}")
+            if b["status"] == "COMPLETED" and ids & set((b["result"] or {}).get("crews", {})):
+                done.append(b)
+        best = max((b["result"]["crews"][c]["net_return_pct"] for b in done for c in b["result"]["crews"] if c in ids),
+                   default=None)
+        return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
+                "display_name": user["display_name"], "crews": [{"id": c["id"], "crew_name": c["crew_name"]} for c in crews],
+                "record": {"battles": len(done), "wins": sum(1 for b in done if b["winner_crew_id"] in ids),
+                           "best_net_return_pct": best}}
 
     return app

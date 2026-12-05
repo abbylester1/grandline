@@ -1,23 +1,33 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { Logo } from "./Brand";
+import { setSound, useSound } from "@/lib/sfx";
+
+const LINKS = [["/lobby", "Arena"], ["/crew/new", "New crew"], ["/captain", "Captain"], ["/about", "About"]] as const;
 
 export function Nav() {
   const auth = useAuth();
+  const path = usePathname();
+  const sound = useSound();
   return (
-    <header className="border-b-2 border-ink bg-paper">
-      <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
-        <Link href="/" className="font-display text-2xl tracking-widest text-ink">GRAND<span className="text-crimson">LINE</span></Link>
-        <nav className="flex gap-4 text-sm uppercase tracking-wider">
-          <Link href="/lobby" className="hover:text-crimson">Lobby</Link>
-          <Link href="/crew/new" className="hover:text-crimson">New crew</Link>
-          <Link href="/captain" className="hover:text-crimson">Captain</Link>
+    <header className="border-b-[3px] border-ink bg-paper">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
+        <Link href="/" aria-label="GRANDLINE home"><Logo /></Link>
+        <nav aria-label="Main" className="order-3 flex w-full gap-5 font-display text-base tracking-wider sm:order-none sm:w-auto sm:text-lg">
+          {LINKS.map(([href, label]) => (
+            <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}
+              className={`border-b-2 ${path.startsWith(href) ? "border-crimson text-crimson" : "border-transparent hover:text-crimson"}`}>{label}</Link>
+          ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          {auth.mode === "dev" && <span className="border border-crimson px-2 py-0.5 text-xs uppercase text-crimson">demo auth</span>}
+        <div className="ml-auto flex items-center gap-2 text-sm sm:gap-3">
+          <button type="button" className="btn btn-ghost !px-2 !py-1 text-sm" aria-pressed={sound} onClick={() => setSound(!sound)}
+            aria-label="Battle sound effects" title={sound ? "Sound on" : "Sound off"}>{sound ? "🔊" : "🔇"}</button>
+          {auth.mode === "dev" && <span className="border border-crimson px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wider text-crimson" title="Demo sign-in: no wallet">demo</span>}
           {!auth.ready ? null : auth.authenticated ? (
             <>
-              <span className="num text-slate">{auth.label}</span>
+              <span className="num hidden text-slate sm:inline">{auth.label}</span>
               <button className="btn btn-ghost !py-1 text-sm" onClick={auth.logout}>Log out</button>
             </>
           ) : (

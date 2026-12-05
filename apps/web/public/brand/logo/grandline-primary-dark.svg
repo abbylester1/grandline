@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img">
+<title>GRANDLINE — Agentic Trading Arena</title>
+<rect width="100%" height="100%" fill="#151515"/>
+
+<g transform="translate(25,15)">
+  <g transform="translate(0,10) scale(.78)">
+    <circle cx="180" cy="180" r="143" fill="none" stroke="#A92B2B" stroke-width="7"/>
+    <path d="M180 20 L197 113 L180 95 L163 113 Z" fill="#A92B2B"/>
+    <path d="M79 197 Q180 222 281 197 M94 225 Q180 247 266 225 M111 251 Q180 270 249 251" fill="none" stroke="#FFFDF8" stroke-width="9" stroke-linecap="round"/>
+    <path d="M180 83 L180 190 M180 93 L119 173 L239 173 Z" fill="#F3EBDD" stroke="#FFFDF8" stroke-width="8"/>
+    <path d="M180 93 L239 173 L180 173 Z" fill="#A92B2B" stroke="#FFFDF8" stroke-width="5"/>
+  </g>
+  <text x="315" y="170" font-family="Impact, 'Arial Narrow', sans-serif" font-size="112" font-weight="900" letter-spacing="2" fill="#FFFDF8">GRANDLINE</text>
+  <path d="M318 194 L1040 194" stroke="#A92B2B" stroke-width="9"/>
+  <text x="320" y="245" font-family="Georgia, serif" font-size="29" letter-spacing="8" fill="#F3EBDD">AGENTIC TRADING ARENA</text>
+  <text x="320" y="295" font-family="Arial, sans-serif" font-size="19" letter-spacing="3" fill="#CFC4B2">RULE THE MARKET. EARN YOUR BOUNTY.</text>
+</g>
+
+</svg>

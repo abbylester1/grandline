@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480" role="img">
+<title>GRANDLINE — Agentic Trading Arena</title>
+
+
+<rect width="400" height="480" fill="#F3EBDD"/>
+<path d="M0 380 Q90 330 200 365 Q310 330 400 380 L400 480 L0 480 Z" fill="#E7D9C4"/>
+<g transform="">
+  <path d="M65 440 Q72 320 145 300 L200 285 L255 300 Q328 320 335 440 Z" fill="#38332E" stroke="#151515" stroke-width="9"/>
+  <path d="M145 300 L200 370 L255 300" fill="#F3EBDD" stroke="#151515" stroke-width="8"/>
+  <path d="M174 275 L226 275 L235 322 L200 350 L165 322 Z" fill="#D8AA86" stroke="#151515" stroke-width="7"/>
+  <ellipse cx="200" cy="183" rx="83" ry="105" fill="#D8AA86" stroke="#151515" stroke-width="9"/>
+  <path d="M119 170 Q105 70 200 68 Q292 70 281 173 Q250 125 212 125 Q170 126 119 170 Z" fill="#151515" stroke="#151515" stroke-width="8"/>
+  <path d="M122 183 Q145 154 169 174 M231 174 Q256 154 278 183" fill="none" stroke="#151515" stroke-width="8" stroke-linecap="round"/>
+  <path d="M168 218 Q200 234 232 218" fill="none" stroke="#151515" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="169" cy="190" r="6" fill="#151515"/><circle cx="231" cy="190" r="6" fill="#151515"/>
+  <path d="M160 252 Q200 266 240 252" fill="none" stroke="#A92B2B" stroke-width="6"/>
+  <path d="M300 80 L360 100 L350 170 Q330 207 300 220 Q270 207 250 170 L240 100 Z" fill="#F3EBDD" stroke="#151515" stroke-width="8"/><path d="M300 105 L300 190 M270 145 L330 145" stroke="#A92B2B" stroke-width="8"/>
+</g>
+<path d="M20 28 L380 28" stroke="#5E646B" stroke-width="9"/>
+<text x="24" y="65" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="3" fill="#151515">GRANDLINE / CREW A</text>
+<text x="24" y="455" font-family="Impact,sans-serif" font-size="30" letter-spacing="1" fill="#151515">RISKMASTER</text>
+
+</svg>

@@ -140,7 +140,7 @@ def build_crew_graph(deps: CrewDeps):
         except Exception as exc:  # cannot know what happened on-chain => halt until reconciled
             return {"halted": True, "error": f"executor error: {exc}", "events": [_ev(state, "HALTED", reason=f"executor error: {exc}")]}
         if res.status != ExecutionStatus.CONFIRMED:
-            return {"execution": res.model_dump(mode="json"), "events": [_ev(state, "EXECUTION_FAILED", status=res.status.value, error=res.error)]}
+            return {"execution": res.model_dump(mode="json"), "events": [_ev(state, "EXECUTION_FAILED", status=res.status.value, error=res.error, tx_hash=res.tx_hash)]}
         bal = dict(portfolio.balances)
         bal[res.token_in] = bal.get(res.token_in, 0) - res.amount_in
         bal[res.token_out] = bal.get(res.token_out, 0) + res.amount_out
@@ -191,6 +191,10 @@ class CrewRunner:
     def run_round(self) -> CrewState:
         first = not self.graph.get_state(self.config).values
         return self.graph.invoke(self._seed if first else {}, self.config)
+
+    def restore(self, values: CrewState) -> None:
+        """Load saved state into this runner's (empty) checkpointer, as if its last round had just finished."""
+        self.graph.update_state(self.config, dict(values), as_node="execute")
 
     def state(self) -> CrewState:
         # Before the first round there is no checkpoint yet: the crew's state is its initial state.

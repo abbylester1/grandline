@@ -1,53 +1,40 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavChart } from "@/components/NavChart";
-import { api, EXPLORER_TX, fmtPct, fmtUnits, fmtUsd, short, type AgentStatus, type Battle, type Leaderboard, type Me, type Portfolio, type Proposal, type Trade, type CrewDetail } from "@/lib/api";
+import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battle";
+import { CrewEmblem, type Side } from "@/components/Brand";
+import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/battle";
 import { usePoll } from "@/lib/hooks";
 
-type Tab = "feed" | "trades" | "risk";
-
-function CrewPanel({ crew, p, agents, side }: { crew: CrewDetail; p: Portfolio | null; agents: AgentStatus[]; side: "L" | "R" }) {
-  const ret = p?.net_return_pct ?? 0;
-  return (
-    <div className="panel p-4" data-testid={`crew-${side}`}>
-      <div className="font-display text-2xl tracking-wider">{crew.name}</div>
-      <div className="text-xs text-slate">Captain {crew.captain.ens_name ?? crew.captain.display_name ?? short(crew.captain.wallet_address)}</div>
-      <div className="mt-3 num text-3xl">{fmtUsd(p?.nav)}</div>
-      <div className={`num text-lg ${ret >= 0 ? "text-ink" : "text-crimson"}`}>{fmtPct(ret)}</div>
-      {p?.halted && <div className="mt-1 border border-crimson px-1 text-xs uppercase text-crimson">halted: fail closed</div>}
-      <ul className="mt-3 space-y-1 text-sm">
-        {agents.map((a) => (
-          <li key={a.role} className="flex justify-between border-t border-ink/20 pt-1">
-            <span className="capitalize">{a.role}</span>
-            <span className="num text-xs text-slate">{a.last_event?.type ?? a.status}</span>
-          </li>))}
-      </ul>
-    </div>
-  );
-}
+type Tab = "timeline" | "transactions" | "risk" | "economy";
+const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"]];
+const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
 
 export default function Arena() {
   const { id } = useParams<{ id: string }>();
   const auth = useAuth();
-  const battle = usePoll(() => api<Battle>(`/battles/${id}`), 2000, [id]);
+  const battle = usePoll(() => api<Battle>(`/battles/${id}`), 2500, [id]);
   const b = battle.data;
-  const crews = b?.crew_details ?? [];
-  const board = usePoll(() => api<Leaderboard>(`/battles/${id}/leaderboard`), 2000, [id]);
+  const crews = useMemo(() => b?.crew_details ?? [], [b]);
+  const board = usePoll(() => api<Leaderboard>(`/battles/${id}/leaderboard`), 5000, [id]);
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const live = b && b.status !== "CREATED" && b.status !== "CREWS_REGISTERED";
   const key = crews.map((c) => c.id).join(",");
-  const portfolios = usePoll(async () => (live ? Promise.all(crews.map((c) => api<Portfolio>(`/crews/${c.id}/portfolio`).catch(() => null))) : []), 2000, [key, live]);
-  const agents = usePoll(async () => Promise.all(crews.map((c) => api<AgentStatus[]>(`/crews/${c.id}/agents`).catch(() => [] as AgentStatus[]))), 2000, [key]);
-  const history = usePoll(async () => Promise.all(crews.map((c) => api<{ trades: Trade[]; proposals: Proposal[] }>(`/crews/${c.id}/trades`).catch(() => ({ trades: [], proposals: [] })))), 2000, [key]);
-  const [tab, setTab] = useState<Tab>("feed");
+  const portfolios = usePoll(async () => (live ? Promise.all(crews.map((c) => api<Portfolio>(`/crews/${c.id}/portfolio`).catch(() => null))) : []), 3000, [key, live]);
+  const econ = usePoll(async () => Promise.all(crews.map((c) => api<Economy>(`/crews/${c.id}/economy`).catch(() => null))), 15000, [key]);
+  const txs = usePoll(() => api<TxList>(`/battles/${id}/transactions`), 4000, [id]);
+  const feed = useEventFeed(id);
+  const actions = useMemo(() => groupActions(feed.events, txs.data?.transactions ?? []), [feed.events, txs.data]);
+  const [tab, setTab] = useState<Tab>("timeline");
+  const [open, setOpen] = useState<ActionView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
   const busy = useRef(false);
 
-  // Round control is creator-only on the server too; hiding the buttons here is only a convenience.
   const isCreator = !!(b && me.data && me.data.id === b.creator_id);
   async function act(path: string) {
     if (busy.current) return;
@@ -62,80 +49,141 @@ export default function Arena() {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, b?.status]);
+  // Keep an open detail panel current as its transaction gets more confirmations.
+  const openLive = open ? actions.find((a) => a.actionId === open.actionId) ?? open : null;
 
-  if (battle.error && !b) return <p className="p-10 text-crimson">{battle.error}</p>;
-  if (!b) return <p className="p-10">Loading…</p>;
+  if (battle.error && !b) return <div className="arena-dark min-h-[60vh] p-10"><p className="gl-alert" role="alert">Could not load battle #{id}: {battle.error}</p><Link className="gl-link" href="/lobby">Back to the lobby</Link></div>;
+  if (!b) return <div className="arena-dark min-h-[60vh] p-10" aria-busy="true"><div className="gl-skeleton h-10 w-64" /><div className="gl-skeleton mt-4 h-64 w-full" /></div>;
 
+  const phase = phaseOf(b);
   const P = portfolios.data ?? [];
-  const A = agents.data ?? [];
-  const H = history.data ?? [];
-  const names = crews.map((c) => c.name);
   const remaining = b.end_time ? Math.max(0, Math.floor((new Date(b.end_time).getTime() - new Date(b.server_time).getTime()) / 1000)) : b.rules.duration_seconds;
-  const events = crews.flatMap((c, i) => (H[i]?.proposals ?? []).map((p) => ({ crew: c.name, ...p }))).sort((a, z) => z.round - a.round);
-  const trades = crews.flatMap((c, i) => (H[i]?.trades ?? []).map((t) => ({ crew: c.name, ...t }))).sort((a, z) => z.round - a.round);
-  const risk = events.filter((e) => e.decision?.decision === "REJECT" || e.rejection_reason);
+  const latestFor = (cid: string) => actions.filter((a) => a.crewId === cid).at(-1);
+  const risk = feed.events.filter((e) => e.type === "trade_rejected" || e.type === "crew_halted" || e.type === "execution_failed");
+  const side = (i: number): Side => (i === 0 ? "A" : "B");
+  const winner = board.data?.winner ? crews.find((c) => c.id === board.data!.winner) : null;
+  const stale = feed.lastOk && Date.now() - feed.lastOk.getTime() > 10_000;
+  const network = NETWORKS[b.chain_id] ?? `chain ${b.chain_id}`;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-4">
+    <div className="arena-dark gl-sea min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
       {b.mode === "mock" && (
         <div className="mb-3 border-2 border-crimson bg-paper px-3 py-2 text-center text-sm uppercase tracking-widest text-crimson" role="status">
           Mock execution: simulated market and fills. No funds, no on-chain trades.
+        </div>)}
+
+      {/* A. Battle header */}
+      <header className="gl-battle-head">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="headline text-5xl">Battle #{b.id}</h1>
+          <span className={phase === "BATTLE_ACTIVE" ? "stamp" : "gl-badge gl-tone-neutral"}>{phase.replace("BATTLE_", "").replace("_", " ")}</span>
         </div>
-      )}
-      <div className="mb-3 flex flex-wrap items-center gap-4">
-        <h1 className="font-display text-3xl tracking-wider">Battle #{b.id}</h1>
-        <span className="num border-2 border-ink px-2 text-sm">{b.status}</span>
-        <span className="num text-sm text-slate">round {b.round} · {b.status === "ACTIVE" ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} left` : b.pool_id}</span>
-        {b.status === "COMPLETED" && <Link className="btn btn-primary !py-1 text-sm" href={`/bounty/${b.id}`}>View bounty poster</Link>}
-      </div>
+        {phase === "BATTLE_ACTIVE" && <span className="num gl-timer" aria-label="Time left">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>}
+        <span className={`num gl-feed ${stale || feed.error ? "is-bad" : ""}`} role="status">
+          {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `Live · ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
+        <ul className="gl-chips" aria-label="Battle rules">
+          {([["Network", network], ["Round", b.round], ["Capital", `${fmtUnits(b.starting_capital, 0)} USDC each`], ["Max trade", `${b.rules.max_trade_usdc} USDC`],
+            ["Slippage", `≤ ${b.rules.max_slippage_bps} bps`], ["Drawdown", `≤ ${b.rules.max_drawdown_bps / 100}%`], ["Pool", short(b.pool_id, 6)]] as const).map(([k, v]) => (
+            <li key={k} className="gl-chip" title={k === "Pool" ? b.pool_id : undefined}><span>{k}</span> <b className="num">{v}</b></li>))}
+        </ul>
+      </header>
+
       {isCreator && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 border-2 border-ink bg-paper p-2 text-sm">
-          <span className="uppercase tracking-wider text-slate">Creator controls</span>
+        <div className="gl-controls">
+          <span className="uppercase tracking-wider">Creator controls</span>
           <button className="btn btn-ghost !py-1" disabled={b.status !== "CREWS_REGISTERED"} onClick={() => act("start")}>Start</button>
           <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} onClick={() => act("rounds")}>Run round</button>
           <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? "Stop auto" : "Auto-run"}</button>
           <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} onClick={() => act("end")}>End</button>
           <button className="btn btn-primary !py-1" disabled={b.status !== "SETTLING"} onClick={() => act("settle")}>Settle</button>
-        </div>
-      )}
-      {err && <p className="mb-3 border-2 border-crimson bg-paper p-2 text-crimson" role="alert">{err}</p>}
-      {crews.length < 2 && <p className="mb-3">Waiting for {2 - crews.length} more crew(s). <Link className="underline" href="/lobby">Back to lobby</Link></p>}
+        </div>)}
+      {err && <p className="gl-alert" role="alert">{err}</p>}
 
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr_260px]">
-        {crews[0] ? <CrewPanel crew={crews[0]} p={P[0] ?? null} agents={A[0] ?? []} side="L" /> : <div />}
-        <div className="panel p-4">
-          <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={names} />
-          {board.data?.winner && <p className="mt-2 text-center font-display text-xl tracking-wider text-crimson">Winner: {crews.find((c) => c.id === board.data!.winner)?.name}</p>}
-        </div>
-        {crews[1] ? <CrewPanel crew={crews[1]} p={P[1] ?? null} agents={A[1] ?? []} side="R" /> : <div />}
-      </div>
+      {/* Lifecycle panels */}
+      {phase === "LOBBY" && (
+        <section className="gl-intro gl-battle-panel-enter">
+          <p className="kicker">Before the battle</p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-6">
+            {[0, 1].map((i) => <div key={i} className="flex items-center gap-3"><CrewEmblem side={side(i)} className="h-16 w-16" label={crews[i]?.name} />
+              <span className="headline text-3xl">{crews[i]?.name ?? "Open seat"}</span>{i === 0 && <span className="headline gl-vs ml-6 text-4xl text-crimson" aria-hidden>VS</span>}</div>)}
+          </div>
+          <p className="mt-3 text-center text-sm text-line">Waiting for {crews.length < 2 ? `${2 - crews.length} more crew(s)` : "the creator to start"}. Tokens: {b.rules.allowed_tokens.join(", ")} · {Math.round(b.rules.duration_seconds / 60)} min.</p>
+          {crews.length < 2 && <p className="mt-2 text-center"><Link className="gl-link" href="/lobby">Join from the lobby</Link></p>}
+        </section>)}
+      {phase === "BATTLE_SETTLING" && <section className="gl-intro" role="status"><p className="headline text-3xl">Trading closed</p><p className="text-sm text-line">No new proposals. Final reconciliation and valuation run when the creator settles.{risk.some((e) => e.type === "crew_halted") && " A halted crew blocks settlement until its balances reconcile."}</p></section>}
+      {phase === "BATTLE_COMPLETED" && winner && (
+        <section className="gl-intro gl-battle-reveal">
+          <p className="kicker">Battle complete</p>
+          <div className="mt-2 flex items-center justify-center gap-4"><CrewEmblem side={side(crews.indexOf(winner))} className="h-20 w-20" label={winner.name} />
+            <span className="stamp text-3xl">Winner: {winner.name}</span></div>
+          <p className="mt-2 text-center text-sm text-line">Best net return wins. Tie? Smaller dip wins. <Link className="gl-link" href={`/bounty/${b.id}`}>Bounty poster</Link></p>
+        </section>)}
 
-      <div className="panel mt-4">
-        <div role="tablist" className="flex border-b-2 border-ink">
-          {([["feed", "Agent feed"], ["trades", "Trade history"], ["risk", `Risk events (${risk.length})`]] as const).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`px-4 py-2 text-sm uppercase tracking-wider ${tab === k ? "bg-ink text-paper" : "hover:bg-parchment"}`}>{l}</button>))}
+      {live && crews.length === 2 && (
+        <section className="gl-score" aria-label="Score">
+          <span className="gl-score__vs" aria-hidden>VS</span>
+          {crews.map((c, i) => { const r = board.data?.ranking.find((x) => x.crew_id === c.id); const pct = r?.net_return_pct ?? P[i]?.net_return_pct;
+            const lead = board.data?.ranking[0]?.crew_id === c.id && board.data.ranking.length > 1 && board.data.ranking[0].net_return_pct !== board.data.ranking[1].net_return_pct;
+            return (
+              <div key={c.id} className={`gl-score__side gl-score__side--${side(i)}`}>
+                <CrewEmblem side={side(i)} className="h-10 w-10 shrink-0" label={c.name} />
+                <span className="headline text-2xl">{c.name}</span>
+                <b key={pct ?? "none"} className="num gl-tick text-2xl">{pct == null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}</b>
+                {lead && <span className="gl-badge">Leading</span>}
+                {P[i]?.halted && <span className="gl-badge gl-halt-badge">Halted</span>}
+              </div>); })}
+        </section>)}
+
+      {/* B. Arena stage + C. intelligence */}
+      {live && (
+        <div className="gl-stage">
+          {crews[0] && <CrewStage crew={crews[0]} side="A" portfolio={P[0] ?? null} action={latestFor(crews[0].id)} startNav={P[0]?.start_nav}
+            fresh={!!latestFor(crews[0].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
+          <section className="gl-center" aria-label="Net return by round">
+            <div className="text-xs uppercase tracking-wider text-line">Net return by round · reconciled snapshots</div>
+            <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={crews.map((c) => c.name)}
+              crewIds={crews.map((c) => c.id)} actions={actions} onInspect={setOpen} />
+            <p className="mt-2 text-xs text-line">Priced at the pool&apos;s own rate. On a thin testnet pool, big buys move it.</p>
+          </section>
+          {crews[1] && <CrewStage crew={crews[1]} side="B" portfolio={P[1] ?? null} action={latestFor(crews[1].id)} startNav={P[1]?.start_nav}
+            fresh={!!latestFor(crews[1].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
+        </div>)}
+
+      <div className="gl-tabs-wrap">
+        <div role="tablist" aria-label="Battle activity" className="gl-tabs" onKeyDown={(e) => {
+          // WAI-ARIA tabs: arrows move and select, Home/End jump; only the selected tab is in the Tab order.
+          const keys = TABS.map(([k]) => k), i = keys.indexOf(tab);
+          const next = e.key === "ArrowRight" ? (i + 1) % keys.length : e.key === "ArrowLeft" ? (i - 1 + keys.length) % keys.length
+            : e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : -1;
+          if (next < 0) return;
+          e.preventDefault(); setTab(keys[next]); document.getElementById(`tab-${keys[next]}`)?.focus();
+        }}>
+          {TABS.map(([k, l]) => (
+            <button key={k} id={`tab-${k}`} role="tab" type="button" aria-selected={tab === k} aria-controls="battle-tabpanel" tabIndex={tab === k ? 0 : -1}
+              onClick={() => setTab(k)} className={tab === k ? "is-active" : ""}>
+              {l}{k === "transactions" ? ` (${txs.data?.transactions.length ?? 0})` : k === "risk" ? ` (${risk.length})` : ""}</button>))}
         </div>
-        <div className="num max-h-96 overflow-auto p-3 text-sm">
-          {tab === "feed" && (events.length === 0 ? <p className="text-slate">No agent activity yet.</p> : events.map((e, i) => (
-            <div key={i} className="border-b border-ink/10 py-2">
-              <span className="text-slate">R{e.round}</span> <b>{e.crew}</b>
-              {e.signal && <> · Navigator: {e.signal.signal} ({Math.round(e.signal.confidence * 100)}%)</>}
-              {e.proposal && <> · Trader: {fmtUnits(e.proposal.amount_in)} {e.proposal.token_in} → {e.proposal.token_out}</>}
-              {e.decision && <> · Riskmaster: <span className={e.decision.decision === "APPROVE" ? "" : "text-crimson"}>{e.decision.decision}</span></>}
-              {e.signal?.reasoning && <div className="font-body text-slate">{e.signal.reasoning}</div>}
-              {e.rejection_reason && <div className="font-body text-crimson">{e.rejection_reason}</div>}
-            </div>)))}
-          {tab === "trades" && (trades.length === 0 ? <p className="text-slate">No fills yet.</p> : (
-            <table className="w-full text-left"><thead className="text-xs uppercase text-slate"><tr><th>R</th><th>Crew</th><th>Swap</th><th>Gas</th><th>Tx</th></tr></thead>
-              <tbody>{trades.map((t, i) => (
-                <tr key={i} className="border-t border-ink/10"><td>{t.round}</td><td>{t.crew}</td>
-                  <td>{fmtUnits(t.amount_in)} {t.token_in} → {fmtUnits(t.amount_out, 4)} {t.token_out}</td><td>{fmtUnits(t.gas_cost, 4)}</td>
-                  <td>{b.mode === "mock" ? <span className="text-slate" title="Mock fill, no chain transaction">{short(t.tx_hash, 4)} (mock)</span> : <a className="underline" href={`${EXPLORER_TX}${t.tx_hash}`} target="_blank" rel="noreferrer">{short(t.tx_hash, 4)}</a>}</td></tr>))}</tbody></table>))}
-          {tab === "risk" && (risk.length === 0 ? <p className="text-slate">No rejections.</p> : risk.map((e, i) => (
-            <div key={i} className="border-b border-ink/10 py-2"><span className="text-slate">R{e.round}</span> <b>{e.crew}</b> <span className="text-crimson">{e.rejection_reason ?? e.decision?.reason}</span></div>)))}
+        <div className="gl-tabpanel" role="tabpanel" id="battle-tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+          {tab === "timeline" && <Timeline events={feed.events} crews={crews} actions={actions} onInspect={setOpen} />}
+          {tab === "transactions" && <TxHistory txs={txs.data} crews={crews} actions={actions} onInspect={setOpen} />}
+          {tab === "risk" && (risk.length === 0 ? <p className="p-3 text-line">Clean sailing: nothing rejected or halted.</p> : (
+            <ol className="gl-timeline">{risk.slice().reverse().map((e) => (
+              <li key={e.event_id} className="gl-timeline__row"><span className="num text-xs text-line">R{e.round}</span><span className="gl-evidence">{e.type.replace("_", " ")}</span>
+                <span><b>{crews.find((c) => c.id === e.crew_id)?.name}</b><span className="block text-sm text-crimson">{e.summary}</span></span><span /></li>))}</ol>))}
+          {tab === "economy" && (
+            <div className="grid gap-4 p-3 md:grid-cols-2">{crews.map((c, i) => { const ec = econ.data?.[i]; return (
+              <div key={c.id} aria-label={`${c.name} agent economy on Hedera`}>
+                <div className="text-xs uppercase tracking-wider text-line">{c.name} · Hedera testnet · separate from trading NAV</div>
+                {ec && ec.entries.length ? (<>
+                  <div className="num">{hbar(ec.net_tinybar)} HBAR net <span className="text-xs text-line">({hbar(ec.revenue_tinybar)} in, {hbar(ec.cost_tinybar)} out)</span></div>
+                  {ec.entries.slice(-5).reverse().map((e, j) => (<div key={j} className="num text-xs text-line">{e.agent} {e.direction === "REVENUE" ? "+" : "-"}{hbar(e.amount_tinybar)} · {e.purpose}
+                    {e.hashscan_url && <> · <a className="gl-link" href={e.hashscan_url} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
+                </>) : <div className="text-sm text-line">No agent payments yet.</div>}
+              </div>); })}</div>)}
         </div>
       </div>
-    </div>
+      {openLive && <ActionDetail action={openLive} txs={txs.data} crewName={crews.find((c) => c.id === openLive.crewId)?.name ?? ""}
+        side={side(Math.max(0, crews.findIndex((c) => c.id === openLive.crewId)))} onClose={() => setOpen(null)} />}
+    </div></div>
   );
 }

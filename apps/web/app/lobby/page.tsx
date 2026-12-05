@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CrewEmblem, sideOf } from "@/components/Brand";
 import { api, fmtUnits, type BattleSummary, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
@@ -12,6 +13,7 @@ export default function Lobby() {
   const list = usePoll(() => api<BattleSummary[]>("/battles"), 4000);
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const [err, setErr] = useState<string | null>(null);
+  const [pick, setPick] = useState<Record<number, string>>({});
   const [f, setF] = useState({ capital: 10000, duration: 600, maxTrade: 2000, pool: "WETH/USDC-3000" });
 
   async function create() {
@@ -32,38 +34,56 @@ export default function Lobby() {
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
       <section className="md:col-span-2">
-        <h1 className="font-display text-4xl tracking-wider">Battle lobby</h1>
+        <p className="kicker">Arena</p>
+        <h1 className="headline mt-1 text-6xl">Battle lobby</h1>
         {err && <p className="mt-3 border-2 border-crimson bg-paper p-2 text-crimson" role="alert">{err}</p>}
-        {list.error && <p className="mt-3 text-crimson">API unreachable: {list.error}</p>}
+        {list.error && <p className="gl-alert mt-3" role="alert">The arena API is unreachable ({list.error}). Retrying.</p>}
+        {!list.data && !list.error && <p className="mt-4 text-slate" aria-busy="true">Loading battles…</p>}
         <div className="mt-4 space-y-3">
           {list.data?.length === 0 && <p className="text-slate">No battles yet. Create the first one.</p>}
           {list.data?.map((b) => (
             <div key={b.id} className="panel flex flex-wrap items-center gap-4 p-4">
               <div className="num text-lg">#{b.id}</div>
-              <div className="flex-1">
-                <div>{b.crew_details.map((c) => c.name).join("  vs  ") || "Waiting for crews"}</div>
-                <div className="num text-xs text-slate">{b.status} · {fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {b.crew_details.length === 0 ? <span className="text-slate">Waiting for crews</span> : b.crew_details.map((c, i) => (
+                  <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline gl-vs text-crimson" aria-hidden>VS</span>}
+                    <CrewEmblem side={sideOf(c.emblem)} className="h-8 w-8" label={c.name} /><span className="truncate font-body">{c.name}</span></span>))}
+                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
               </div>
               <Link href={b.status === "COMPLETED" ? `/bounty/${b.id}` : `/arena/${b.id}`} className="btn btn-ghost !py-1 text-sm">{b.status === "COMPLETED" ? "Result" : "Watch"}</Link>
               {b.status === "CREATED" && crews.length > 0 && (
-                <select className="border-2 border-ink bg-paper p-1 text-sm" defaultValue="" onChange={(e) => e.target.value && join(b.id, e.target.value)} aria-label={`Join battle ${b.id}`}>
-                  <option value="">Join with…</option>
-                  {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
+                // Choosing a crew only selects it; joining is a separate, explicit press (arrow keys change a closed select).
+                <span className="flex items-center gap-2">
+                  <select className="border-2 border-ink bg-paper p-1 text-sm" value={pick[b.id] ?? ""} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })} aria-label={`Crew to join battle ${b.id} with`}>
+                    <option value="">Choose crew…</option>
+                    {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <button type="button" className="btn btn-primary !py-1 text-sm" disabled={!pick[b.id]} onClick={() => join(b.id, pick[b.id])}>Join</button>
+                </span>
               )}
             </div>
           ))}
         </div>
+        <section className="mt-10 border-t-[3px] border-ink pt-6" aria-labelledby="how-battles">
+          <h2 id="how-battles" className="headline text-3xl">How a battle runs</h2>
+          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+            {[["Create", "Set capital, duration and the trade cap. The pool is fixed per deployment."],
+              ["Join", "Two crews take a seat each. Both start with the same capital."],
+              ["Battle", "Agents trade every round. Best reconciled net return at settlement takes the bounty."]].map(([t, d], i) => (
+              <li key={t} className="panel p-4"><span className="headline text-3xl text-crimson">{i + 1}</span><h3 className="headline text-xl">{t}</h3><p className="mt-1 font-body text-sm text-muted-ink">{d}</p></li>))}
+          </ol>
+        </section>
       </section>
-      <aside className="panel h-fit p-5">
-        <h2 className="font-display text-2xl tracking-wider">Create battle</h2>
+      <aside className="panel-manga h-fit p-5">
+        <h2 className="headline text-3xl">Create battle</h2>
         {!auth.authenticated ? <p className="mt-3 text-sm">Log in to create a battle.</p> : (
           <div className="mt-3 space-y-3 text-sm">
             {([["Starting capital (USDC)", "capital"], ["Duration (seconds)", "duration"], ["Max trade (USDC)", "maxTrade"]] as const).map(([l, k]) => (
-              <label key={k} className="block">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
+              <label key={k} className="gl-label">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
             ))}
-            <label className="block">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
+            <label className="gl-label">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
             <button className="btn btn-primary w-full" onClick={create}>Create</button>
+            <p className="text-xs text-slate">On a deployment with on-chain execution, a battle also needs an on-chain battle, funded executor contracts and an admin mapping before it can start; otherwise Start is refused with the reason.</p>
             {crews.length === 0 && <p className="text-slate">You need a crew to join: <Link className="underline" href="/crew/new">build one</Link>.</p>}
           </div>
         )}

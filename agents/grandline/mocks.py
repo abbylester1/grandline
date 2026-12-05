@@ -47,6 +47,18 @@ class MockMarketData:
     def price(self, token: str) -> float:
         return self._prices[token]
 
+    # JSON-safe state, so a battle can be saved between stateless (serverless) requests and resumed exactly.
+    def dump_state(self) -> dict:
+        v, internal, gauss = self._rng.getstate()
+        return {"prices": dict(self._prices), "hist": {t: list(h) for t, h in self._hist.items()},
+                "rng": [v, list(internal), gauss]}
+
+    def load_state(self, d: dict) -> None:
+        self._prices = dict(d["prices"])
+        self._hist = {t: deque(h, maxlen=5) for t, h in d["hist"].items()}
+        v, internal, gauss = d["rng"]
+        self._rng.setstate((v, tuple(internal), gauss))
+
 
 class MockQuoteProvider:
     def __init__(self, market: MockMarketData, clock: Callable[[], datetime] = utcnow,
@@ -80,6 +92,12 @@ class MockLLM:
             return out
         return getattr(self, f"_{role}")(payload)
 
+    def dump_state(self) -> dict:
+        return {"scripted": {k: list(v) for k, v in self.scripted.items() if v}}
+
+    def load_state(self, d: dict) -> None:
+        self.scripted = defaultdict(list, {k: list(v) for k, v in d.get("scripted", {}).items()})
+
     def _navigator(self, p: dict) -> dict:
         mom = p["market"]["momentum"].get(self.risk_asset, 0.0)
         valid = (self._clock() + timedelta(seconds=120)).isoformat()
@@ -109,6 +127,14 @@ class MockExecutor:
         self.quotes, self.gas_cost, self.fail = quotes, gas_cost, fail
         self.submitted: list[tuple[int, str, TradeProposal]] = []
         self.chain: dict[str, int] = dict(chain_balances or {})  # stand-in for on-chain token balances
+        self._prior = 0  # submissions made before this object was restored from saved state
+
+    def dump_state(self) -> dict:
+        return {"chain": {t: str(b) for t, b in self.chain.items()}, "submitted": self._prior + len(self.submitted)}
+
+    def load_state(self, d: dict) -> None:
+        self.chain = {t: int(b) for t, b in d["chain"].items()}
+        self.submitted, self._prior = [], d["submitted"]
 
     def execute(self, proposal: TradeProposal, battle_id: int, crew_id: str) -> ExecutionResult:
         self.submitted.append((battle_id, crew_id, proposal))
@@ -120,6 +146,6 @@ class MockExecutor:
             return ExecutionResult(status=ExecutionStatus.FAILED, error="InsufficientOutput", **base)
         self.chain[q.token_in] = self.chain.get(q.token_in, 0) - q.amount_in
         self.chain[q.token_out] = self.chain.get(q.token_out, 0) + q.amount_out
-        h = "0x" + hashlib.sha256(json.dumps([battle_id, crew_id, len(self.submitted)]).encode()).hexdigest()
+        h = "0x" + hashlib.sha256(json.dumps([battle_id, crew_id, self._prior + len(self.submitted)]).encode()).hexdigest()
         return ExecutionResult(status=ExecutionStatus.CONFIRMED, tx_hash=h, amount_in=q.amount_in,
                                amount_out=q.amount_out, gas_cost=self.gas_cost, **base)

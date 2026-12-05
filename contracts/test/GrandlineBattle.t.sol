@@ -50,7 +50,7 @@ contract GrandlineBattleTest is Test, Deployers {
         MockERC20(Currency.unwrap(currency0)).transfer(address(execA), 10e18);
         MockERC20(Currency.unwrap(currency0)).transfer(address(execB), 10e18);
 
-        battleId = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxSwapAmount: MAX_SWAP, duration: DURATION}));
+        battleId = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: MAX_SWAP, maxAmount1In: MAX_SWAP, duration: DURATION}));
         bm.registerCrew(battleId, CREW_A, address(execA));
         bm.registerCrew(battleId, CREW_B, address(execB));
     }
@@ -115,6 +115,25 @@ contract GrandlineBattleTest is Test, Deployers {
         execA.swap(poolKey, true, MAX_SWAP, 1, battleId);
     }
 
+    /// Caps are per input token: a tight token1 cap must not block token0 sells, and vice versa.
+    function test_capsArePerDirection() public {
+        uint256 id = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: 1e18, maxAmount1In: 1e15, duration: DURATION}));
+        BattleExecutor x = new BattleExecutor(manager, bm, CREW_A, operator, address(this));
+        BattleExecutor y = new BattleExecutor(manager, bm, CREW_B, operator, address(this));
+        MockERC20(Currency.unwrap(currency0)).transfer(address(x), 1e18);
+        MockERC20(Currency.unwrap(currency1)).transfer(address(x), 1e18);
+        bm.registerCrew(id, CREW_A, address(x));
+        bm.registerCrew(id, CREW_B, address(y));
+        bm.startBattle(id);
+
+        vm.startPrank(operator);
+        x.swap(poolKey, true, 1e16, 1, id); // token0 in, under its 1e18 cap
+        vm.expectRevert();
+        x.swap(poolKey, false, 1e16, 1, id); // token1 in, over its 1e15 cap
+        x.swap(poolKey, false, 1e15, 1, id); // token1 at its cap
+        vm.stopPrank();
+    }
+
     function test_swapBeforeStartRejected() public {
         vm.prank(operator);
         vm.expectRevert();
@@ -168,7 +187,7 @@ contract GrandlineBattleTest is Test, Deployers {
     }
 
     function test_cannotStartWithoutTwoCrews() public {
-        uint256 id = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxSwapAmount: 1, duration: 10}));
+        uint256 id = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: 1, maxAmount1In: 1, duration: 10}));
         bm.registerCrew(id, CREW_A, address(execA));
         vm.expectRevert();
         bm.startBattle(id);
@@ -178,13 +197,44 @@ contract GrandlineBattleTest is Test, Deployers {
         _start();
         address t = Currency.unwrap(currency0);
         vm.expectRevert(BattleExecutor.BattleNotCompleted.selector);
-        execA.withdraw(t, address(this), battleId);
+        execA.withdraw(t, address(this));
 
         vm.warp(block.timestamp + DURATION);
         bm.endBattle(battleId);
         bm.completeBattle(battleId);
         uint256 before = MockERC20(t).balanceOf(address(this));
-        execA.withdraw(t, address(this), battleId);
+        execA.withdraw(t, address(this));
         assertGt(MockERC20(t).balanceOf(address(this)), before);
+    }
+
+    /// Regression: an old COMPLETED battle must not unlock funds while a later battle is live.
+    function test_withdrawBlockedDuringLaterBattleAfterEarlierCompleted() public {
+        _start();
+        vm.warp(block.timestamp + DURATION);
+        bm.endBattle(battleId);
+        bm.completeBattle(battleId);
+
+        uint256 id2 = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: MAX_SWAP, maxAmount1In: MAX_SWAP, duration: DURATION}));
+        bm.registerCrew(id2, CREW_A, address(execA));
+        bm.registerCrew(id2, CREW_B, address(execB));
+        bm.startBattle(id2);
+        assertEq(bm.openBattlesOf(address(execA)), 1);
+
+        address t = Currency.unwrap(currency0);
+        vm.expectRevert(BattleExecutor.BattleNotCompleted.selector);
+        execA.withdraw(t, address(this));
+
+        vm.warp(block.timestamp + DURATION);
+        bm.endBattle(id2);
+        bm.completeBattle(id2);
+        assertEq(bm.openBattlesOf(address(execA)), 0);
+        execA.withdraw(t, address(this));
+        assertEq(MockERC20(t).balanceOf(address(execA)), 0);
+    }
+
+    function test_withdrawOnlyOwner() public {
+        vm.prank(address(0xBEEF));
+        vm.expectRevert(BattleExecutor.NotOwner.selector);
+        execA.withdraw(Currency.unwrap(currency0), address(0xBEEF));
     }
 }

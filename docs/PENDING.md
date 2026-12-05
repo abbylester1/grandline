@@ -6,39 +6,46 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 ## A. Needed from you (information)
 | # | Item | Blocks | Status |
 |---|---|---|---|
-| A1 | **Public GitHub repo** (`owner/name`), or connect GitHub at claude.ai/connect-github and start a session with it | Pushing code; Uniswap track requires a public repo | PENDING. Repo exists only locally; GitHub creation was refused (403). |
+| A1 | **Public GitHub repo** (`owner/name`), or connect GitHub at claude.ai/connect-github and start a session with it | Pushing code; Uniswap track requires a public repo | DONE. Public at github.com/abbylester1/grandline. |
 | A2 | **ETHGlobal prize briefs** (URL or pasted text) for Hedera, Uniswap, ENS, plus event name, dates, submission deadline | Confirming eligibility. Briefs are the authority; I have only your summary. My search could not find an event named "Agentic Markets". | PENDING |
-| A3 | **Hedera track choice**: Most Profitable Agent, Smartest DeFi Agent, or both | Scope of Stage 4 DeFi work | PENDING. I recommend Most Profitable first. |
+| A3 | **Hedera track choice**: Most Profitable Agent, Smartest DeFi Agent, or both | Scope of Stage 4 DeFi work | DECIDED 2026-12-05: Most Profitable Agent first. |
 | A4 | **Hedera DeFi action**: which protocol and what the agent decides (Agent Kit has no DEX tool) | S4-1d, DeFi track | PENDING |
 | A5 | **Hedera revenue counterparty**: who pays the agent? I built a pay-per-insight invoice flow; need a real external payer account | Revenue proof on HashScan | PENDING. Ledger and seller are built and tested with fakes. |
-| A6 | **ENS parent name**, network (mainnet or Sepolia), and who registers it | Subnames for navigator/trader/riskmaster; on-chain records | PENDING. Record planner and reader are built and tested with fakes. |
+| A6 | **ENS parent name**, network (mainnet or Sepolia), and who registers it | Subnames for navigator/trader/riskmaster; on-chain records | DECIDED 2026-12-05: Sepolia, new parent name you register; I generate navigator/trader/riskmaster subnames and records. Name itself still needed. |
 | A7 | **Privy app ID** and **verification key** (PEM from dashboard; NOT the app secret in chat). Enable "identity tokens". Login methods; embedded vs external wallets | Real login; wallet linking | PENDING. Verifier tested with local keys only. |
-| A8 | **LLM provider** and **market-data provider** choice | Real agents; real prices | PENDING. Mocks behind interfaces. |
-| A9 | **Battle parameters**: starting capital, token pair, duration, max trade, slippage, drawdown | Final rules | DEFAULTS ONLY (10,000 USDC, WETH/USDC, 1h, 500 USDC max, 100 bps, 20%). Mine, not yours. |
-| A10 | **Test token and pool plan**: mock ERC20s that I deploy and seed, or an existing pair | Pool initialization with the hook | PENDING. I assume mock ERC20s. |
-| A11 | **Art tool** and who produces character sheets, logo, poster | Stage 5 visuals | PENDING |
-| A12 | **Parent decisions on custody**: per-crew executor contract (my choice) | Contract design | ASSUMED, please confirm. |
+| A8 | **LLM provider** and **market-data provider** choice | Real agents; real prices | DECIDED 2026-12-05: Anthropic Claude for agents (ANTHROPIC_API_KEY env var); prices read on-chain from the Uniswap v4 pool. Not wired yet. |
+| A9 | **Battle parameters**: starting capital, token pair, duration, max trade, slippage, drawdown | Final rules | DECIDED 2026-12-05: keep defaults (10,000 USDC, WETH/USDC, 1h, 500 USDC max, 100 bps, 20%). |
+| A10 | **Test token and pool plan**: mock ERC20s that I deploy and seed, or an existing pair | Pool initialization with the hook | DECIDED 2026-12-05: use an existing Base Sepolia WETH/USDC pair (not mock ERC20s). Liquidity and test funds still to source. |
+| A11 | **Art tool** and who produces character sheets, logo, poster | Stage 5 visuals | PARTLY DONE: brand kit v2 SVGs (logo, emblems, six character busts, poster) are in `apps/web/public/brand`; direction is locked in `docs/ART_BIBLE.md`. Still open: final character master sheets (front/side/full body, expressions), world/ship hero art. |
+| A12 | **Parent decisions on custody**: per-crew executor contract (my choice) | Contract design | CONFIRMED 2026-12-05: one executor contract per crew. |
 
 ## B. Needed from you (actions I cannot do from this sandbox)
 | # | Action | Why I cannot |
 |---|---|---|
-| B1 | Run `cd contracts && forge install ... && forge test` and send me the output | Foundry could not be installed here, so Solidity tests are written and compile (solc 0.8.26) but have NEVER run |
-| B2 | Deploy to Base Sepolia (funded key + RPC URL), do one swap through the hook | No keys, and chain hosts are not reachable here. No on-chain swap exists yet. |
+| B1 | ~~Run forge tests~~ | DONE 2026-12-05: 17/17 Foundry tests pass locally with libs pinned to v4-template commits (see contracts/README). |
+| B2 | ~~Deploy to Base Sepolia, do one swap through the hook~~ | DONE 2026-12-05: BattleManager 0xF08b5da9aB8456CeD1e680aDD9C11D158E41b01e, hook 0xF83c4615045a1a6801abB4119fcbbD4e743b40C0, battle 1 with executors 0x0306f90b15E039C34Db447e982260AB9688cF75d / 0x7A065884894f0E740f05ED0FB5DDa6395bE24907 (7 USDC each, small test sizes). First swap through the hook: tx 0x06794990ba0ff360fc4e9f72b5c79cce627962d83f9c1784252be8fcedd9be0d. Battle 2 (executors 0x7E09a283Bee44eea03b0cBB96f4a93c6A619f95b / 0x34530e52a3c9f2a6c6736e19Eff53bFD80025739, 7 USDC each) is mapped to live API battle 1; the API runs on-chain execution with pool prices (demo auth, scripted demo agents). API battle 1 started 2026-12-05; first app-driven swap tx 0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737 (1 USDC -> 0.000440 WETH). Quotes come from simulating the swap on the pool. |
 | B3 | Create and fund Hedera testnet accounts (agent, provider, buyer) and give me account IDs; keys via env, never chat | No accounts or keys |
 | B4 | Register the ENS name and set records (I generate the exact record list) | Needs the name owner's wallet |
 | B5 | Submit the **Uniswap Developer Feedback Form**; fill `FEEDBACK.md` from real build friction | Must be submitted by you |
-| B6 | Re-verify Uniswap v4 Base Sepolia addresses on BaseScan before deploy | I read them from docs but could not open BaseScan |
+| B6 | ~~Re-verify Uniswap v4 Base Sepolia addresses~~ | DONE 2026-12-05: PoolManager, CREATE2 deployer and WETH have code on Base Sepolia. |
 
 ## C. Verification gaps in what is already built
 - Privy verification is tested against locally generated ES256 keys, not a real Privy token.
 - Mirror node parsing follows the official OpenAPI example; not run against the live testnet mirror (host not reachable here).
 - ENS registry address and ABI selectors are checked against known constants; ENSv2 may change the registry (ENS docs mention ENSv2). Not run against a live RPC.
 - ENSIP-25/26 are used as documented, but I could not confirm whether they are final or draft.
-- Postgres is not tested (SQLite only). LangGraph checkpoints are in memory.
-- Web app (Stage 5) was exercised only against the mock-backed dev API with demo auth (`e2e/demo.js`, Playwright). The Privy login path (`lib/auth.tsx`) compiles but has never run against a real Privy app. The arena shows a MOCK EXECUTION banner and posters say SIMULATED while the API runs the mock engine; the Hedera economy panel and ENS agent records are not yet surfaced in the UI.
-- Art is placeholder: one original abstract captain silhouette, system font stacks (no licensed manga fonts). Real character sheets, emblems and fonts depend on A11.
-- Dev SQLite shares one connection behind a lock; Postgres has not been tried.
+- Storage is Redis (Upstash) on Vercel; tested with an in-memory store and fakeredis; live Upstash answers reads, writes not yet exercised. Battles are saved after every request and rebuilt on the next one.
+- Web app (Stage 5) was exercised only against the mock-backed dev API with demo auth (`e2e/demo.js`, Playwright). The Privy login path (`lib/auth.tsx`) compiles but has never run against a real Privy app. The arena shows a MOCK EXECUTION banner and posters say SIMULATED while the API runs the mock engine; the Hedera economy panel is in the arena; ENS agent records are served by the API but not shown in the UI.
+- Art uses the brand kit SVGs and Google OFL fonts (Bebas Neue, Noto Serif, Inter, IBM Plex Mono) via next/font. PNG boards in `assets/brand-kit/generated-art` are references only, not production assets.
+- Rounds advance only when someone reads the battle (no scheduler, so it works on Vercel Hobby). Rounds missed while nobody is watching are not replayed after the window closes.
+- Deployed 2026-12-05 from this machine with the Vercel CLI (no GitHub link, so pushes do not redeploy): web https://grandline1-one.vercel.app, API https://grandline-api.vercel.app (public demo auth, Upstash Redis `grandline-redis`, 60s function limit). Read path checked live; no battle has been run on it.
 - Real HBAR transfers need `hedera-agent-kit` (Python) wired as a `HederaClient`; not written because it cannot be tested without an account.
 
+- Live providers (`agents/grandline/providers.py`): `ClaudeLLM` and `PoolPriceMarket` are built and tested with a fake Anthropic client and a fake RPC, never against the live API or a live pool. Enable with `GRANDLINE_LLM=claude` / `GRANDLINE_MARKET=pool` (see `.env.example`). Quotes are still simulated from the pool price (no Quoter call) and execution is still mocked, so the arena keeps the MOCK EXECUTION banner. One request can run up to 5 catch-up rounds x 2 crews x 3 Claude calls; watch Vercel function duration.
+- On-chain executor (`agents/grandline/onchain.py`): signs `BattleExecutor.swap` as the operator, simulates first (rule violations fail with no gas spent), scales 6/18 decimals, reads balances from chain for reconciliation. Tested end to end on a local anvil chain with a full Uniswap v4 stack (`contracts/script/LocalStack.s.sol`, `agents/tests/test_onchain.py`); NOT yet run on Base Sepolia. Crew-to-executor and API-to-on-chain battle ids are set by env JSON (no admin UI). One operator key signs for all crews; a send that loses its nonce to a parallel instance is re-signed with a fresh nonce (up to 4 tries). Starting a battle is refused (409) unless every executor holds exactly the battle's starting capital.
+- Deploy path: `DeployGrandline.s.sol` then `SetupBattle.s.sol` (pool, liquidity, funded executors, battle, printed env), rehearsed end to end on anvil by `agents/tests/test_deploy_flow.py`. Runbook in `contracts/README.md`. Waiting on A/B items: funded deployer, operator address, token addresses, RPC, StateView.
+
 ## D. Not built yet (no blocker, just not done)
-viem event indexer (S3-2) | real `Executor` calling `BattleExecutor` | Postgres checkpointer + round scheduler | on-chain ENS record writer | Hedera client via Agent Kit | README Uniswap section final text.
+viem event indexer (S3-2) | Hedera client via Agent Kit | Hedera Most Profitable flow with a real payer (A5)
+
+Done 2026-12-05: README Uniswap section; ENS writer (`python -m grandline_ens.writer` prints the `cast send` commands the name owner runs; agent endpoints point at the API's `/ens/agents/<name>`); arena shows each crew's Hedera agent economy (empty until payments are recorded). 

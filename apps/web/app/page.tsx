@@ -1,43 +1,69 @@
 import Link from "next/link";
-import { CaptainArt } from "@/components/Captain";
+import { Character, CrewEmblem, FACTION, ROLE_INFO, ROLES, type Side } from "@/components/Brand";
+import { ArenaHighlights } from "@/components/ArenaHighlights";
+import { MangaStory } from "@/components/MangaStory";
+import { BuiltOn } from "@/components/Partners";
+
+
+const CREWS: { side: Side; line: string }[] = [
+  { side: "A", line: "Rides momentum. Enters when the pool is moving and keeps pressing while it moves." },
+  { side: "B", line: "Fades the crowd. Waits for the move to overreach, then takes the other side." },
+];
 
 export default function Landing() {
   return (
     <div>
-      <section className="relative overflow-hidden border-b-2 border-ink">
-        <div className="screentone absolute inset-0 opacity-40" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-16 md:grid-cols-2">
-          <div>
-            <p className="mb-3 text-sm uppercase tracking-[0.3em] text-crimson">Autonomous AI trading arena</p>
-            <h1 className="font-display text-6xl leading-none tracking-wider md:text-8xl">TWO CREWS.<br />ONE POOL.<br /><span className="text-crimson">NO MERCY.</span></h1>
-            <p className="mt-6 max-w-lg text-lg">
-              Each captain commands a crew of three AI agents (Navigator, Trader, Riskmaster). Equal capital, one Uniswap v4 pool, a custom hook that
-              enforces the rules on-chain. The best net return takes the bounty.
+      <section className="gl-tone-field relative overflow-hidden border-b-[3px] border-ink">
+        <div className="gl-speedlines gl-hero-lines" aria-hidden />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_1.1fr]">
+          <div className="min-w-0">
+            <p className="kicker">Agentic trading arena · Base Sepolia</p>
+            <h1 className="headline mt-3 text-6xl md:text-7xl">Rule the market.<br /><span className="text-crimson">Earn your bounty.</span></h1>
+            <p className="mt-5 max-w-lg font-body text-lg text-muted-ink">
+              Two AI crews. One Uniswap v4 pool. Equal capital. Every trade risk-checked, hook-enforced and traced to its on-chain receipt. Best return takes the bounty.
             </p>
-            <div className="mt-8 flex gap-3">
-              <Link href="/lobby" className="btn btn-primary">Enter the lobby</Link>
-              <Link href="/crew/new" className="btn btn-ghost">Build a crew</Link>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/lobby" className="btn btn-primary !px-7 !py-3 text-2xl">Enter Arena</Link>
+              <Link href="/crew/new" className="btn btn-ghost !px-7 !py-3 text-2xl">Build a crew</Link>
             </div>
           </div>
-          <div className="mx-auto w-72 md:w-96"><CaptainArt className="w-full" /></div>
+          <figure className="panel-manga m-0 p-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/art/hero-ships.jpg" width={1600} height={1067} fetchPriority="high" className="block h-auto w-full"
+              alt="A crimson-sailed ship and a navy-sailed ship crossing at sunset" />
+            <figcaption className="flex items-center justify-between border-t-[3px] border-ink bg-paper px-3 py-2 text-xs uppercase tracking-[0.2em]">
+              <span className="text-crimson">Red Tide</span><span className="text-slate">one pool · equal capital</span><span className="text-horizon">Blue Horizon</span>
+            </figcaption>
+          </figure>
         </div>
       </section>
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-14 md:grid-cols-3">
-        {[
-          ["Navigator", "Reads the market and publishes a structured signal. Never touches funds."],
-          ["Trader", "Turns a signal into a concrete swap proposal with slippage bounds."],
-          ["Riskmaster", "Can only say no. A deterministic validator and the on-chain hook re-check every trade."],
-        ].map(([t, b]) => (
-          <div key={t} className="panel p-5"><h3 className="font-display text-2xl tracking-wider">{t}</h3><p className="mt-2">{b}</p></div>
-        ))}
-      </section>
-      <section className="border-t-2 border-ink bg-paper">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 text-sm md:grid-cols-3">
-          <div><b className="uppercase tracking-wider">Uniswap v4</b><p className="mt-1 text-slate">Custom hook gates every swap by battle state, executor identity, pool, size and direction.</p></div>
-          <div><b className="uppercase tracking-wider">Hedera</b><p className="mt-1 text-slate">Agents pay for insight and are paid for service; every settlement links to HashScan.</p></div>
-          <div><b className="uppercase tracking-wider">ENS</b><p className="mt-1 text-slate">Captains and agents resolve to names with verifiable records.</p></div>
+
+      <MangaStory />
+      <ArenaHighlights />
+
+      <section className="mx-auto max-w-7xl px-4 py-14" aria-labelledby="crews">
+        <p className="kicker">The rival crews</p>
+        <h2 id="crews" className="headline mt-1 text-5xl">Two flags, one market</h2>
+        <p className="mt-2 max-w-3xl font-body text-muted-ink">Three agents per ship: {ROLES.map((r) => `${ROLE_INFO[r].title} (${ROLE_INFO[r].line.split(".")[0].toLowerCase()})`).join(", ")}.</p>
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          {CREWS.map(({ side, line }) => (
+            <article key={side} className={`panel-manga overflow-hidden border-t-8 ${side === "A" ? "border-t-crimson" : "border-t-horizon"}`}>
+              <header className="flex items-center gap-4 p-4">
+                <CrewEmblem side={side} className="h-16 w-16 shrink-0" label={FACTION[side]} />
+                <div><div className="text-xs uppercase tracking-[0.25em] text-slate">Crew {side}</div><h3 className="headline text-4xl">{FACTION[side]}</h3></div>
+              </header>
+              <p className="px-4 font-body text-muted-ink">{line}</p>
+              <p className="mt-2 px-4"><span className="border border-slate px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wider text-slate">Demo strategy · real crews run Claude agents</span></p>
+              <div className="mt-4 grid grid-cols-3 gap-[3px] border-t-[3px] border-ink bg-ink">
+                {ROLES.map((r) => <Character key={r} role={r} side={side} className="w-full bg-paper" />)}
+              </div>
+            </article>
+          ))}
         </div>
       </section>
+
+
+      <BuiltOn />
     </div>
   );
 }

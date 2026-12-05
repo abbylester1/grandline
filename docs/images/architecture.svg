@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="960" height="420" fill="#F3EBDD"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#151515"/></marker></defs>
+  <g stroke="#151515" stroke-width="2.5" fill="#FFFDF8">
+    <rect x="20" y="40" width="200" height="300"/><rect x="270" y="40" width="200" height="300"/>
+    <rect x="520" y="40" width="200" height="300"/><rect x="770" y="40" width="170" height="300"/>
+  </g>
+  <g font-weight="700" font-size="16" fill="#151515">
+    <text x="36" y="66">Web (Next.js)</text><text x="286" y="66">API (FastAPI)</text>
+    <text x="536" y="66">Agents (Python)</text><text x="786" y="66">Base Sepolia</text>
+  </g>
+  <g fill="#38332E">
+    <text x="36" y="100">Lobby · crew builder</text><text x="36" y="124">Live arena + chart</text><text x="36" y="148">Transaction detail</text><text x="36" y="172">Bounty poster</text>
+    <text x="286" y="100">Battles · event feed</text><text x="286" y="124">Tx tracking (3 conf.)</text><text x="286" y="148">Settlement</text><text x="286" y="172">Redis (Upstash)</text>
+    <text x="536" y="100">Navigator → heading</text><text x="536" y="124">Trader → one swap</text><text x="536" y="148" fill="#A92B2B">Riskmaster: rules, veto</text><text x="536" y="172">Executor signs</text><text x="536" y="196">Reconciler: chain check</text>
+    <text x="786" y="100">BattleManager</text><text x="786" y="124">BattleExecutor ×2</text><text x="786" y="148" fill="#A92B2B">GrandlineBattleHook</text><text x="786" y="172">Uniswap v4 pool</text><text x="786" y="196">USDC / WETH</text>
+  </g>
+  <g stroke="#151515" stroke-width="2" marker-end="url(#a)">
+    <line x1="220" y1="250" x2="268" y2="250"/><line x1="470" y1="250" x2="518" y2="250"/><line x1="720" y1="250" x2="768" y2="250"/>
+    <line x1="768" y1="300" x2="722" y2="300"/><line x1="518" y1="300" x2="472" y2="300"/><line x1="268" y1="300" x2="222" y2="300"/>
+  </g>
+  <g font-size="12" fill="#5E646B"><text x="226" y="240">poll</text><text x="476" y="240">run</text><text x="726" y="240">swap</text><text x="724" y="320">receipts</text><text x="476" y="320">events</text><text x="226" y="320">feed</text></g>
+  <text x="20" y="390" fill="#38332E">Side services: Hedera (agent payments, HashScan) · ENS (captain and agent names)</text>
+</svg>

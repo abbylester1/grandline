@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img">
+<title>GRANDLINE — Agentic Trading Arena</title>
+
+
+<g transform="translate(32,32)">
+  <rect x="0" y="0" width="448" height="448" rx="82" fill="#F3EBDD"/>
+  <circle cx="224" cy="224" r="169" fill="none" stroke="#A92B2B" stroke-width="12"/>
+  <path d="M224 61 L244 158 L224 139 L204 158 Z" fill="#A92B2B"/>
+  <path d="M224 133 L224 290 L137 263 Z" fill="#151515" stroke="#151515" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M224 133 L311 263 L224 290 Z" fill="#A92B2B" stroke="#151515" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M104 300 Q224 333 344 300 M125 335 Q224 360 323 335" fill="none" stroke="#151515" stroke-width="13" stroke-linecap="round"/>
+  <text x="224" y="422" font-family="Impact, sans-serif" font-size="48" text-anchor="middle" fill="#151515">G</text>
+</g>
+
+</svg>

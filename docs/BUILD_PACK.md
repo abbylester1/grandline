@@ -31,10 +31,10 @@ Exit conditions come from PRD section 19. Each issue has acceptance tests (AT).
 
 ## Stage 3: Autonomous battle
 - [~] **S3-1 Executor service** (mock only; real signer to BattleExecutor pending) (only signer; never exposed to LLM). AT: idempotent submit; pending/failed/confirmed tracked.
-- [ ] **S3-2 viem indexer** (not started): battle, swap, crew, failure, completion events -> Postgres.
+- [ ] **S3-2 viem indexer** (not started): battle, swap, crew, failure, completion events -> Redis, as a scheduled poll of on-chain logs (Vercel functions cannot run a long-lived listener).
 - [x] **S3-3 Portfolio accounting + reconciliation** (done against mock chain balances; real on-chain source pending) vs on-chain balances; NAV snapshots; drawdown. AT: NAV matches balances; mismatch halts execution.
 - [x] **S3-4 Battle runner + settlement**; winner by net return.
-- [x] **S3-5 FastAPI endpoints** (Privy auth, SQLite-tested) with Privy auth on mutations: verify the Privy access token server-side, map the Privy user to a wallet and a captain, and enforce that only the crew's captain can act on it. AT: unauthenticated or non-owner calls return 401/403.
+- [x] **S3-5 FastAPI endpoints** (Privy auth, tested on the in-memory and Redis stores) with Privy auth on mutations: verify the Privy access token server-side, map the Privy user to a wallet and a captain, and enforce that only the crew's captain can act on it. AT: unauthenticated or non-owner calls return 401/403.
 
 **Exit:** two crews finish a battle with a verifiable winner.
 

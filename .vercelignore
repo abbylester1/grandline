@@ -1,0 +1,13 @@
+# CLI deploys upload from this checkout; keep local build output and caches out.
+.venv
+.claude
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+contracts/lib
+contracts/out
+contracts/cache
+assets/brand-kit/generated-art
+.env*
+!.env.example

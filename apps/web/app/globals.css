@@ -1,16 +1,339 @@
+@import "../brand/brand-tokens.css";
+/* Kit V2 override and battle motion, scoped under .gl-app (set on <body>), imported after the tokens. */
+@import "../brand/grandline-frontend-override.css";
+@import "../brand/BATTLE-MOTION-TOKENS.css";
+:root {
+  /* Tokens beyond the kit: dark-surface variants (>= 4.5:1 on --gl-panel-dark) and one warning hue, kept apart from brand crimson. */
+  --gl-horizon: #1F4E79; --gl-crimson-on-dark: #E0605A; --gl-horizon-on-dark: #7FA9D6; --gl-link-on-dark: #9DBFE3;
+  --gl-panel-dark: #1E1C1A; --gl-warn: #F2B544; --gl-warn-text: #F7D58A; --gl-warn-ink: #9A6A00; --gl-warn-surface: #2A2418;
+  --gl-up-on-dark: #6FCF97; --gl-good-ink: #1F7A4A; --gl-pending-ink: #8A6420; --gl-panel-dark-2: #262321; --gl-panel-dark-3: #2b2724;
+  --gl-skeleton-a: #2a2725; --gl-skeleton-b: #353130; --gl-white: #ffffff;
+}
+
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html, body { background: #F3EBDD; color: #151515; }
-body { font-family: Georgia, 'Times New Roman', serif; }
-/* Financial data never uses display or serif type */
-.num { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-.screentone { background-image: radial-gradient(#15151530 1px, transparent 1.2px); background-size: 6px 6px; }
-.panel { background: #FFFDF8; border: 2px solid #151515; }
-.btn { font-family: Impact, 'Arial Narrow Bold', sans-serif; letter-spacing: .06em; text-transform: uppercase; border: 2px solid #151515; padding: .55rem 1.1rem; }
-.btn-primary { background: #A92B2B; color: #FFFDF8; }
-.btn-primary:hover:not(:disabled) { background: #151515; }
-.btn-ghost { background: #FFFDF8; }
-.btn-ghost:hover:not(:disabled) { background: #151515; color: #FFFDF8; }
+html, body { background: var(--gl-parchment); color: var(--gl-ink); }
+body { font-family: var(--font-ui), Inter, Arial, sans-serif; }
+
+/* ---- Trading layer: financial data is always mono, tabular, undecorated ---- */
+.num { font-family: var(--font-numeric), "IBM Plex Mono", SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+.terminal { background: var(--gl-paper); border: 1px solid var(--gl-line); border-radius: var(--gl-radius-sm); }
+/* Arena: dark, data-first trading surface (Art Bible §8). No manga texture behind live numbers. */
+.arena-dark { background: var(--gl-ink); color: var(--gl-paper); }
+.arena-dark .terminal, .arena-dark .panel-manga { background: var(--gl-panel-dark); border: 1px solid var(--gl-muted-ink); box-shadow: none; color: var(--gl-paper); }
+.arena-dark .text-ink { color: var(--gl-paper); }
+.arena-dark .text-slate, .arena-dark .text-muted-ink { color: var(--gl-line); }
+.arena-dark .text-horizon { color: var(--gl-horizon-on-dark); }
+.arena-dark .text-crimson { color: var(--gl-crimson-on-dark); }
+.arena-dark .stamp { color: var(--gl-crimson-on-dark); border-color: var(--gl-crimson-on-dark); }
+.arena-dark .border-ink { border-color: var(--gl-muted-ink); }
+.arena-dark .bg-ink { background: var(--gl-paper); color: var(--gl-ink); }
+.arena-dark .hover\:bg-parchment:hover { background: var(--gl-muted-ink); }
+
+/* ---- Manga layer: ink panels, halftone, stamps ---- */
+.screentone { background-image: radial-gradient(color-mix(in srgb, var(--gl-ink) 19%, transparent) 1px, transparent 1.2px); background-size: 6px 6px; }
+.panel { background: var(--gl-paper); border: 2px solid var(--gl-ink); }
+.panel-manga { background: var(--gl-paper); border: 3px solid var(--gl-ink); box-shadow: 6px 6px 0 var(--gl-ink); }
+.stamp { display: inline-block; font-family: var(--font-display), Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--gl-crimson); border: 3px solid var(--gl-crimson); padding: .1rem .6rem; transform: rotate(-6deg); }
+.kicker { font-family: var(--font-editorial), Georgia, serif; text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; color: var(--gl-crimson); }
+.headline { font-family: var(--font-display), Impact, sans-serif; letter-spacing: .04em; line-height: .95; }
+
+.btn { font-family: var(--font-display), Impact, sans-serif; font-size: 1.05rem; letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--gl-ink); padding: .5rem 1.1rem; }
+.btn-primary { background: var(--gl-crimson); color: var(--gl-paper); }
+.btn-primary:hover:not(:disabled) { background: var(--gl-ink); }
+.btn-ghost { background: var(--gl-paper); }
+.btn-ghost:hover:not(:disabled) { background: var(--gl-ink); color: var(--gl-paper); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gl-gold); outline-offset: 2px; }
+.field { width: 100%; border: 2px solid var(--gl-ink); background: var(--gl-paper); padding: .5rem; }
+
+/* ================= V2 battle experience ================= */
+.arena-dark .btn-ghost { background: transparent; color: var(--gl-paper); border-color: var(--gl-line); }
+.arena-dark .btn-ghost:hover:not(:disabled) { background: var(--gl-paper); color: var(--gl-ink); }
+.gl-link { text-decoration: underline; text-underline-offset: 3px; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.arena-dark .gl-link { color: var(--gl-link-on-dark); }
+.gl-alert { border: 2px solid var(--gl-crimson); background: var(--gl-paper); color: var(--gl-crimson); padding: .5rem .75rem; margin-bottom: .75rem; }
+.gl-skeleton { background: linear-gradient(90deg, var(--gl-skeleton-a) 25%, var(--gl-skeleton-b) 50%, var(--gl-skeleton-a) 75%); background-size: 200% 100%; animation: gl-shimmer 1.4s infinite; border-radius: 4px; }
+@keyframes gl-shimmer { to { background-position: -200% 0; } }
+
+.gl-battle-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
+.gl-battle-head > div:nth-child(2) { flex: 1 1 320px; min-width: 0; }
+.gl-timer { margin-left: auto; border: 2px solid var(--gl-line); padding: .2rem .75rem; font-size: 1.4rem; }
+.gl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; border: 1px solid var(--gl-muted-ink); padding: .5rem; margin-bottom: .75rem; font-size: .85rem; color: var(--gl-line); }
+
+.gl-badge { display: inline-block; font-family: var(--font-numeric), monospace; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: .1rem .45rem; border: 1px solid currentColor; }
+.gl-tone-neutral { color: var(--gl-line); }
+.gl-tone-pending { color: var(--gl-gold); }
+.gl-tone-good { color: var(--gl-up-on-dark); }
+.gl-tone-bad { color: var(--gl-warn); }
+.gl-evidence { display: inline-block; font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; padding: 0 .35rem; border: 1px dashed var(--gl-line); color: var(--gl-line); white-space: nowrap; }
+[data-evidence="onchain"] .gl-evidence, .gl-evidence:where(:is([data-evidence="onchain"] *)) { border-style: solid; color: var(--gl-link-on-dark); border-color: var(--gl-link-on-dark); }
+[data-evidence="application"] .gl-evidence { border-style: solid; }
+
+.gl-intro { border: 1px solid var(--gl-muted-ink); background: var(--gl-panel-dark); padding: 1.25rem; margin-bottom: 1rem; text-align: center; }
+.gl-stage { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1180px) { .gl-stage { grid-template-columns: 340px minmax(0, 1fr) 340px; } }
+.gl-center { border: 1px solid var(--gl-muted-ink); background: var(--gl-panel-dark); padding: 1rem; height: fit-content; }
+.gl-crew-zone { border: 1px solid var(--gl-muted-ink); background: var(--gl-panel-dark); padding: 1rem; display: grid; gap: .75rem; align-content: start; }
+.gl-crew-zone--a { border-top: 4px solid var(--gl-crimson-on-dark); }
+.gl-crew-zone--b { border-top: 4px solid var(--gl-horizon-on-dark); }
+.gl-crew-zone__head { display: flex; align-items: center; gap: .75rem; }
+.gl-crew-zone__faction { font-size: .7rem; text-transform: uppercase; letter-spacing: .25em; color: var(--gl-line); }
+.gl-nav-box { border: 1px solid var(--gl-muted-ink); padding: .75rem; }
+.gl-halt { margin-top: .5rem; border: 1px solid var(--gl-crimson-on-dark); color: var(--gl-crimson-on-dark); padding: .35rem .5rem; font-size: .8rem; }
+.gl-banner { border-left: 3px solid var(--gl-gold); padding: .5rem .75rem; background: var(--gl-panel-dark-2); }
+
+.gl-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; list-style: none; padding: 0; margin: 0; }
+.gl-flow__step { display: grid; justify-items: center; gap: .15rem; border: 1px solid var(--gl-muted-ink); padding: .35rem .2rem; text-align: center; min-width: 0; }
+.gl-flow__step[data-active="true"] { border-color: var(--gl-gold); background: var(--gl-panel-dark-3); }
+.gl-flow__art { width: 100%; max-width: 64px; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
+.gl-flow__exec { aspect-ratio: 1; padding: .4rem; background: var(--gl-paper); border-radius: 50%; }
+.gl-flow__name { font-family: var(--font-display), Impact, sans-serif; letter-spacing: .06em; font-size: .9rem; }
+.gl-flow__status { font-size: .62rem; color: var(--gl-line); overflow-wrap: anywhere; line-height: 1.2; }
+
+.gl-tabs-wrap { margin-top: 1rem; border: 1px solid var(--gl-muted-ink); background: var(--gl-panel-dark); }
+.gl-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--gl-muted-ink); }
+.gl-tabs button { padding: .55rem 1rem; font-family: var(--font-display), Impact, sans-serif; font-size: 1.05rem; letter-spacing: .06em; white-space: nowrap; color: var(--gl-line); }
+.gl-tabs button.is-active { background: var(--gl-paper); color: var(--gl-ink); }
+.gl-tabpanel { max-height: 32rem; overflow: auto; }
+.gl-select { margin-left: .35rem; background: transparent; border: 1px solid var(--gl-line); color: inherit; padding: .1rem .3rem; }
+.gl-select option { color: var(--gl-ink); }
+.gl-timeline { list-style: none; margin: 0; padding: 0 .75rem .75rem; }
+.gl-timeline__row { display: grid; grid-template-columns: 8.5rem 9rem minmax(0, 1fr) auto; gap: .5rem .75rem; align-items: start; padding: .5rem 0; border-top: 1px solid var(--gl-white)14; }
+@media (max-width: 720px) { .gl-timeline__row { grid-template-columns: 1fr auto; } .gl-timeline__row > :nth-child(3) { grid-column: 1 / -1; } }
+
+.gl-table { width: 100%; text-align: left; font-size: .85rem; border-collapse: collapse; }
+.gl-table th { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gl-line); padding: .5rem; }
+.gl-table td { padding: .5rem; border-top: 1px solid var(--gl-white)14; white-space: nowrap; }
+
+dialog.gl-drawer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; }
+dialog.gl-drawer[open] { display: flex; justify-content: flex-end; }
+dialog.gl-drawer::backdrop { background: rgb(0 0 0 / .55); }
+.gl-drawer__panel { position: relative; width: min(640px, 100%); height: 100%; overflow-y: auto; background: var(--gl-paper); color: var(--gl-ink); padding: 1.25rem; border-left: 3px solid var(--gl-ink); }
+.gl-drawer__panel .text-line { color: var(--gl-slate); }
+.gl-drawer__panel .btn-ghost { background: var(--gl-paper); color: var(--gl-ink); border-color: var(--gl-ink); }
+.gl-drawer__panel .gl-link { color: var(--gl-horizon); }
+.gl-drawer__panel .gl-evidence { color: var(--gl-slate); border-color: var(--gl-slate); }
+.gl-drawer__panel .gl-tone-neutral { color: var(--gl-slate); }
+.gl-drawer__panel .gl-tone-pending { color: var(--gl-pending-ink); }
+.gl-drawer__panel .gl-tone-good { color: var(--gl-good-ink); }
+.gl-drawer__panel .gl-tone-bad { color: var(--gl-warn-ink); }
+.gl-h3 { font-family: var(--font-display), Impact, sans-serif; font-size: 1.35rem; letter-spacing: .05em; margin-top: 1.1rem; border-bottom: 2px solid var(--gl-ink); display: flex; gap: .5rem; align-items: center; }
+.gl-kv { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem; padding: .3rem 0; border-bottom: 1px solid var(--gl-line); font-size: .85rem; }
+.gl-kv dt { color: var(--gl-slate); }
+.gl-kv dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .gl-kv { grid-template-columns: 1fr; gap: 0; } }
+.gl-lifecycle, .gl-logs { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; font-size: .9rem; }
+.gl-lifecycle li { border-left: 3px solid var(--gl-line); padding-left: .6rem; }
+.gl-copy { font-size: .7rem; border: 1px solid currentColor; padding: 0 .35rem; text-transform: uppercase; }
+
+/* No status depends on motion; reduced motion removes it entirely. */
+@media (prefers-reduced-motion: reduce) {
+  .gl-skeleton, .gl-battle-panel-enter, .gl-event-confirmed, .gl-event-rejected, .gl-battle-reveal, .gl-hero-scene * { animation: none !important; transition: none !important; }
+}
+
+/* Landing hero: slow ambient motion only (no data, nothing implied). Off under reduced motion (rule above). */
+.gl-hero-ship--a { animation: gl-bob 6s ease-in-out infinite; transform-box: fill-box; }
+.gl-hero-ship--b { animation: gl-bob 7.5s ease-in-out infinite reverse; transform-box: fill-box; }
+.gl-hero-waves { animation: gl-drift 14s linear infinite; }
+@keyframes gl-bob { 50% { translate: 0 4px; rotate: .6deg; } }
+@keyframes gl-drift { to { translate: -100px 0; } }
+
+/* ---- design audit fixes ---- */
+/* 1. Rules as chips, not a run-on line */
+.gl-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: 0; padding: 0; }
+.gl-chip { font-size: .72rem; border: 1px solid var(--gl-muted-ink); padding: .15rem .5rem; white-space: nowrap; }
+.gl-chip > span { color: var(--gl-line); text-transform: uppercase; letter-spacing: .08em; }
+.gl-chip > b { font-weight: 500; }
+.gl-feed { font-size: .72rem; color: var(--gl-line); }
+.gl-feed.is-bad { color: var(--gl-warn); }
+/* 2. One score bar the eye lands on first */
+.gl-score { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--gl-muted-ink); margin-bottom: 1rem; border: 1px solid var(--gl-muted-ink); }
+.gl-score__side { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; background: var(--gl-panel-dark); border-top: 4px solid var(--gl-crimson-on-dark); }
+.gl-score__side--B { border-top-color: var(--gl-horizon-on-dark); justify-content: flex-end; text-align: right; }
+@media (max-width: 640px) { .gl-score { grid-template-columns: 1fr; } .gl-score__side--B { justify-content: flex-start; text-align: left; } }
+/* 5. Errors get their own tone (amber, hatched), separate from brand crimson */
+.gl-halt { margin-top: .5rem; border: 1px solid var(--gl-warn); color: var(--gl-warn-text); padding: .4rem .6rem; font-size: .8rem;
+  background: repeating-linear-gradient(135deg, var(--gl-warn)1A 0 8px, transparent 8px 16px); }
+.gl-halt-badge { color: var(--gl-warn); }
+.arena-dark .gl-alert { border-color: var(--gl-warn); background: var(--gl-warn-surface); color: var(--gl-warn-text); }
+/* 11. No parchment gap between arena and footer */
+body.gl-app:has(.arena-dark) main, body.gl-app:has(.arena-dark) { background: var(--gl-ink); }
+/* 10. Collapsed repeat rows */
+.gl-timeline__row.is-run { opacity: .8; }
+.gl-timeline__row.has-tx { border-left: 3px solid var(--gl-horizon-on-dark); padding-left: .5rem; }
+/* 6. Type roles: display = headings, buttons, labels; serif = prose; mono = data. No plain sans. */
+body.gl-app { font-family: var(--font-editorial), Georgia, serif; }
+.gl-label { display: block; font-family: var(--font-display), Impact, sans-serif; text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; }
+.gl-label input, .gl-label select, .gl-label textarea { font-family: var(--font-numeric), monospace; text-transform: none; letter-spacing: 0; font-size: .875rem; }
+.gl-timeline__row .text-sm, .gl-timeline__row b { overflow-wrap: anywhere; }
+
+/* =================== Manga layer v2: visible ink, subtle motion =================== */
+/* Screentone fields (halftone dots), light and dark variants */
+.gl-tone-field { background-image: radial-gradient(color-mix(in srgb, var(--gl-ink) 14%, transparent) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+.arena-dark .gl-tone-field, .gl-tone-field--dark { background-image: radial-gradient(color-mix(in srgb, var(--gl-paper) 7%, transparent) 1.1px, transparent 1.3px); background-size: 7px 7px; }
+/* Speed lines: radial ink strokes, masked to fade at the centre */
+.gl-speedlines { position: absolute; inset: -20%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-ink) 13%, transparent) 0deg .6deg, transparent .6deg 6deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 70%); }
+.arena-dark .gl-speedlines { background: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-paper) 9%, transparent) 0deg .6deg, transparent .6deg 7deg); }
+/* Speech bubble with ink tail (agent lines) */
+.gl-bubble { position: relative; background: var(--gl-paper); color: var(--gl-ink); border: 2px solid var(--gl-ink); border-radius: 14px 14px 14px 4px; padding: .45rem .7rem; margin-top: .5rem; }
+.gl-bubble::after { content: ""; position: absolute; left: 14px; bottom: -10px; border: 10px solid transparent; border-top-color: var(--gl-ink); border-bottom: 0; border-left: 0; }
+.gl-bubble::before { content: ""; position: absolute; left: 16px; bottom: -6px; border: 7px solid transparent; border-top-color: var(--gl-paper); border-bottom: 0; border-left: 0; z-index: 1; }
+.gl-bubble .gl-link { color: var(--gl-horizon); }
+/* SFX burst: decorative onomatopoeia on real events */
+.gl-sfx { position: absolute; top: -.6rem; right: .4rem; z-index: 2; pointer-events: none; font-family: var(--font-display), Impact, sans-serif; font-size: 2rem; letter-spacing: .04em;
+  color: var(--gl-paper); -webkit-text-stroke: 2px var(--gl-ink); paint-order: stroke fill; transform: rotate(-8deg); animation: gl-sfx 1.4s var(--gl-ease-out) both; }
+.gl-sfx--good { color: var(--gl-gold); } .gl-sfx--bad { color: var(--gl-warn); }
+@keyframes gl-sfx { 0% { opacity: 0; scale: .4; } 18% { opacity: 1; scale: 1.15; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+/* Ink stamps land */
+.stamp, .gl-score .gl-badge { animation: gl-stamp .5s var(--gl-ease-out) both; }
+@keyframes gl-stamp { 0% { opacity: 0; scale: 1.6; rotate: -10deg; } 60% { opacity: 1; scale: .94; } 100% { scale: 1; rotate: -4deg; } }
+.stamp { rotate: -4deg; }
+/* Headline ink wipe on load */
+h1.headline { animation: gl-ink-wipe .7s var(--gl-ease-out) both; }
+@keyframes gl-ink-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* Buttons: ink press */
+.btn { transition: translate var(--gl-motion-fast) var(--gl-ease-out), box-shadow var(--gl-motion-fast) var(--gl-ease-out); box-shadow: 0 0 0 var(--gl-ink); }
+.btn:hover:not(:disabled) { translate: -2px -2px; box-shadow: 3px 3px 0 var(--gl-ink); }
+.btn:active:not(:disabled) { translate: 0 0; box-shadow: 0 0 0 var(--gl-ink); }
+.arena-dark .btn:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--gl-line); }
+/* Panels: shadow shifts on hover (interactive cards only) */
+.panel-manga, a.panel, .panel:has(a, button) { transition: translate var(--gl-motion-standard) var(--gl-ease-out), box-shadow var(--gl-motion-standard) var(--gl-ease-out); }
+.panel-manga:hover { translate: -2px -2px; box-shadow: 8px 8px 0 var(--gl-ink); }
+.arena-dark .panel-manga:hover { translate: 0 0; }
+/* Nav underline draws in */
+nav[aria-label="Main"] a { background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat; transition: background-size var(--gl-motion-standard) var(--gl-ease-out); }
+nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
+/* Kicker: small ink dash grows in */
+.kicker::before { content: ""; display: inline-block; width: 0; height: 2px; background: currentColor; vertical-align: middle; margin-right: .5rem; animation: gl-dash .6s .2s var(--gl-ease-out) forwards; }
+@keyframes gl-dash { to { width: 1.4rem; } }
+/* Numbers tick when the value changes (remounted by key) */
+.gl-tick { animation: gl-tick .45s var(--gl-ease-out); }
+@keyframes gl-tick { 0% { color: var(--gl-gold); translate: 0 -3px; } 100% { translate: 0 0; } }
+/* Timeline rows ink in */
+.gl-timeline__row { animation: gl-row-in .35s var(--gl-ease-out) both; }
+@keyframes gl-row-in { from { opacity: 0; translate: -6px 0; } }
+/* Pending badges breathe */
+.gl-tone-pending { animation: gl-breathe 1.8s ease-in-out infinite; }
+@keyframes gl-breathe { 50% { opacity: .55; } }
+/* Score bar: diagonal VS slash between crews */
+.gl-score { position: relative; overflow: hidden; }
+.gl-score__vs { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -8deg; z-index: 1; font-family: var(--font-display), Impact, sans-serif; font-size: 2.2rem;
+  color: var(--gl-crimson-on-dark); -webkit-text-stroke: 1.5px var(--gl-ink); paint-order: stroke fill; background: var(--gl-ink); padding: 0 .6rem; border: 2px solid var(--gl-line); }
+@media (max-width: 640px) { .gl-score__vs { display: none; } }
+/* Hero: speed lines turn very slowly */
+.gl-hero-lines { animation: gl-spin 120s linear infinite; }
+@keyframes gl-spin { to { rotate: 1turn; } }
+/* VS on landing pulses once in a while */
+.gl-vs { display: inline-block; animation: gl-vs 3.2s ease-in-out infinite; }
+@keyframes gl-vs { 0%, 85%, 100% { scale: 1; } 90% { scale: 1.18; rotate: -6deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gl-sfx, .stamp, .gl-score .gl-badge, h1.headline, .gl-tick, .gl-timeline__row, .gl-tone-pending, .gl-hero-lines, .gl-vs, .kicker::before { animation: none !important; }
+  .kicker::before { width: 1.4rem; }
+  .btn, .panel-manga, nav[aria-label="Main"] a { transition: none !important; }
+  .btn:hover:not(:disabled), .panel-manga:hover { translate: 0 0; }
+}
+
+/* Hybrid art layer: painted art inside ink-and-gold frames; manga effects stay for action moments. */
+.gl-frame { border: 2px solid var(--gl-gold); outline: 2px solid var(--gl-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-gold) 50%, transparent); }
+.gl-flow__art.gl-frame { border-width: 1px; outline-width: 1px; }
+.arena-dark.gl-sea { background-color: var(--gl-ink); background-image: linear-gradient(color-mix(in srgb, var(--gl-ink) 70%, transparent), color-mix(in srgb, var(--gl-ink) 86%, transparent)), url("/brand/art/sea-chart.jpg"); background-size: cover; background-position: center; background-attachment: fixed; }
+.gl-crew-zone, .gl-intro { background: color-mix(in srgb, var(--gl-panel-dark) 92%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gl-gold) 35%, transparent); }
+.gl-intro.gl-battle-reveal { padding-block: 3rem; background-image: linear-gradient(color-mix(in srgb, var(--gl-ink) 55%, transparent), color-mix(in srgb, var(--gl-ink) 80%, transparent)), url("/brand/art/winner-chest.jpg"); background-size: cover; background-position: center; border: 2px solid var(--gl-gold); }
+.gl-drawer__panel { border-left: 4px double var(--gl-gold); }
+
+/* Glowing trade markers on the NAV chart: one per on-chain action, click opens its detail. */
+.gl-marker { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--gl-paper); background: var(--gl-gold); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--gl-gold) 70%, transparent); cursor: pointer; transition: transform .15s; }
+.gl-marker--a { border-color: var(--gl-crimson-on-dark); }
+.gl-marker--b { border-color: var(--gl-horizon-on-dark); }
+.gl-marker--bad { background: var(--gl-crimson-on-dark); box-shadow: 0 0 6px 2px color-mix(in srgb, var(--gl-crimson-on-dark) 70%, transparent); }
+.gl-marker--pending { animation: gl-marker-glow 1.6s ease-in-out infinite; }
+.gl-marker:hover, .gl-marker:focus-visible { transform: scale(1.4); }
+@keyframes gl-marker-glow { 50% { box-shadow: 0 0 12px 5px color-mix(in srgb, var(--gl-gold) 80%, transparent); } }
+
+/* Ribbon tabs: the selected tab is a parchment ribbon with notched tail. */
+.gl-tabs { gap: .35rem; padding: .4rem .4rem 0; }
+.gl-tabs button { position: relative; border: 1px solid var(--gl-muted-ink); border-bottom: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 10px) 82%, 10px 82%, 0 100%); padding-bottom: .8rem; transition: color .15s, background .15s; }
+.gl-tabs button:hover { color: var(--gl-paper); background: var(--gl-panel-dark-3); }
+.gl-tabs button.is-active { background: linear-gradient(var(--gl-paper), color-mix(in srgb, var(--gl-gold) 25%, var(--gl-paper))); border-color: var(--gl-gold); }
+@media (prefers-reduced-motion: reduce) { .gl-marker--pending { animation: none; } .gl-marker { transition: none; } }
+/* Narrow screens: rounds sit ~5px apart, so markers shrink and grow on hover/focus. */
+@media (max-width: 639px) {
+  .gl-marker { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 1.5px; box-shadow: 0 0 4px 1px color-mix(in srgb, var(--gl-gold) 70%, transparent); }
+  .gl-marker:hover, .gl-marker:focus-visible { transform: scale(1.8); z-index: 1; }
+}
+
+/* Completion burst: ink rays behind DON! when an action confirms. */
+.gl-burst { position: absolute; top: -2.2rem; right: -1rem; width: 7rem; height: 7rem; z-index: 1; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(var(--gl-gold) 0 4deg, transparent 4deg 16deg);
+  mask: radial-gradient(circle, transparent 28%, #000 30%, #000 60%, transparent 62%); animation: gl-burst .9s var(--gl-ease-out) both; }
+@keyframes gl-burst { 0% { opacity: 0; scale: .3; rotate: -20deg; } 30% { opacity: 1; } 100% { opacity: 0; scale: 1.25; rotate: 10deg; } }
+@media (prefers-reduced-motion: reduce) { .gl-burst { display: none; } }
+
+/* Transaction panel: story strip first, technical detail folded below. */
+.gl-story-strip { position: relative; margin-top: 1rem; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 4px 4px 0 var(--gl-ink); padding: .75rem; }
+.gl-story-strip__head { font-family: var(--font-display), Impact, sans-serif; font-size: 1.35rem; letter-spacing: .03em; padding-right: 6rem; }
+.gl-story-strip ol { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.gl-story-strip li { display: grid; justify-items: center; gap: .15rem; text-align: center; font-size: .75rem; line-height: 1.2; overflow-wrap: anywhere; animation: gl-step-in .45s var(--gl-ease-out) both; }
+.gl-story-strip li b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; letter-spacing: .05em; font-size: .9rem; }
+.gl-story-strip li[data-state="wait"] { opacity: .45; }
+.gl-story-strip li[data-state="no"] .gl-story-strip__art { filter: grayscale(1); outline-color: var(--gl-crimson); }
+.gl-story-strip li[data-state="no"] span { color: var(--gl-crimson); font-weight: 700; }
+.gl-story-strip__art { width: 100%; max-width: 72px; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
+@keyframes gl-step-in { from { opacity: 0; translate: 0 8px; } }
+.gl-detail-stamp { position: absolute; top: .5rem; right: .6rem; font-size: 1.1rem; padding: .1rem .5rem; animation-delay: .5s; }
+.gl-detail-stamp--good { color: var(--gl-good-ink); border-color: var(--gl-good-ink); }
+.gl-more { margin-top: .9rem; border-top: 2px solid var(--gl-ink); }
+.gl-more > summary { cursor: pointer; font-family: var(--font-display), Impact, sans-serif; font-size: 1.2rem; letter-spacing: .05em; padding: .4rem 0; display: flex; gap: .5rem; align-items: center; }
+.gl-more > summary::after { content: "+"; margin-left: auto; }
+.gl-more[open] > summary::after { content: "−"; }
+@media (prefers-reduced-motion: reduce) { .gl-story-strip li, .gl-detail-stamp { animation: none !important; } }
+
+/* Landing manga page: straight panels, one art height per row, caption below the art (never over it). */
+.gl-manga { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gl-manga__p { display: flex; flex-direction: column; border: 3px solid var(--gl-ink); background: var(--gl-paper); box-shadow: 5px 5px 0 var(--gl-ink); min-width: 0; }
+.gl-manga__p--wide { grid-column: span 2; }
+.gl-manga__p--full { grid-column: 1 / -1; }
+.gl-manga__art { position: relative; height: 17rem; overflow: hidden; border-bottom: 3px solid var(--gl-ink); }
+.gl-manga__p--full .gl-manga__art { height: 20rem; }
+.gl-manga__art:not(.gl-manga__art--crews) > img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.gl-manga__img--ship { object-position: 30% 60% !important; }
+.gl-manga__art--crews { display: flex; align-items: center; justify-content: center; gap: 1.5rem;
+  background-image: repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--gl-ink) 9%, transparent) 0deg .8deg, transparent .8deg 8deg); }
+.gl-manga__cap { flex: 1; margin: 0; padding: .75rem 1rem; font-size: .95rem; line-height: 1.45; display: flex; gap: .6rem; align-items: baseline; }
+.gl-manga__cap b { font-family: var(--font-display), Impact, sans-serif; font-weight: 400; font-size: 1.3rem; line-height: 1; color: var(--gl-crimson); }
+.gl-manga__bubble { position: absolute; left: .75rem; bottom: .9rem; margin: 0; max-width: 60%; font-size: .85rem; }
+.gl-manga__sfx { position: absolute; top: .75rem; right: .9rem; font-family: var(--font-display), Impact, sans-serif; font-size: 3.5rem; line-height: 1; color: var(--gl-crimson); -webkit-text-stroke: 3px var(--gl-paper); paint-order: stroke fill; rotate: -8deg; }
+.gl-manga__stamp { position: absolute; top: .9rem; right: .9rem; font-size: 1.3rem; background: var(--gl-paper); }
+.gl-manga__next { margin-top: 2.5rem; text-align: center; }
+.gl-manga__next span { display: inline-block; animation: gl-bob 1.6s ease-in-out infinite; }
+@supports (animation-timeline: view()) {
+  .gl-manga__p { animation: gl-panel-in linear both; animation-timeline: view(); animation-range: entry 0% entry 50%; }
+  @keyframes gl-panel-in { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+}
+@media (max-width: 767px) { .gl-manga { grid-template-columns: 1fr; } .gl-manga__p--wide, .gl-manga__p--full { grid-column: auto; } .gl-manga__art, .gl-manga__p--full .gl-manga__art { height: 15rem; } }
+@media (prefers-reduced-motion: reduce) { .gl-manga__p, .gl-manga__next span { animation: none !important; } }
+
+/* Partner marks: official logos kept at their own colours and proportions, with clear space. */
+.gl-partner__mark { display: inline-flex; align-items: center; gap: .6rem; padding: .35rem 0; }
+.gl-partner { border-top: 3px solid var(--gl-ink); padding-top: .75rem; }
+
+/* Logo lockup: vector emblem + live type. Sizes in rem so it scales cleanly. */
+.gl-logo { display: inline-flex; align-items: center; gap: .6rem; color: var(--gl-ink); line-height: 1; }
+.gl-logo__mark { width: 2.5rem; height: 2.5rem; flex: none; }
+.gl-logo__text { display: grid; gap: .25rem; }
+.gl-logo__name { font-family: var(--font-display), Impact, sans-serif; font-size: 1.75rem; letter-spacing: .04em; border-bottom: 3px solid var(--gl-crimson); padding-bottom: .15rem; }
+.gl-logo__sub { font-family: var(--font-display), Impact, sans-serif; font-size: .7rem; letter-spacing: .22em; text-transform: uppercase; color: var(--gl-slate); }
+.gl-logo--dark { color: var(--gl-paper); }
+.gl-logo--dark .gl-logo__mark { background: var(--gl-paper); border-radius: 50%; padding: .2rem; }
+.gl-logo--dark .gl-logo__sub { color: var(--gl-line); }
+.gl-logo--lg .gl-logo__mark { width: 3.5rem; height: 3.5rem; }
+.gl-logo--lg .gl-logo__name { font-size: 2.4rem; }
+@media (max-width: 639px) { .gl-logo__mark { width: 2rem; height: 2rem; } .gl-logo__name { font-size: 1.4rem; } .gl-logo__sub { display: none; } }

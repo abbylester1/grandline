@@ -14,10 +14,6 @@ from typing import Protocol
 
 import jwt
 from fastapi import Depends, Header, HTTPException, Request
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from .models import User
 
 
 class AuthError(Exception):
@@ -72,19 +68,8 @@ def privy_verifier_from_env() -> PrivyVerifier:
     return PrivyVerifier(app_id, key)
 
 
-def get_db(request: Request):
-    """Per-request database session."""
-    # SQLite runs on one shared connection (StaticPool) for dev/tests; concurrent polling requests would
-    # corrupt each other's reads, so serialize them. Postgres uses a real pool and needs no lock.
-    lock = getattr(request.app.state, "db_lock", None)
-    if lock is not None:
-        lock.acquire()
-    try:
-        with request.app.state.session_factory() as s:
-            yield s
-    finally:
-        if lock is not None:
-            lock.release()
+def get_store(request: Request):
+    return request.app.state.store
 
 
 def current_user(
@@ -92,24 +77,34 @@ def current_user(
     authorization: str | None = Header(default=None),
     privy_id_token: str | None = Header(default=None),  # Privy's own header name: `privy-id-token`
     x_privy_identity_token: str | None = Header(default=None),  # alias kept for tests/clients
-    db: Session = Depends(get_db),
-) -> User:
+    store=Depends(get_store),
+) -> dict:
+    """Verified caller as a user record: {id, privy_did, wallet_address, ens_name, display_name}."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "missing bearer token")
     try:
         ident = request.app.state.verifier.verify(authorization[7:].strip(), privy_id_token or x_privy_identity_token)
     except AuthError as exc:
         raise HTTPException(401, str(exc))
-    user = db.scalar(select(User).where(User.privy_did == ident.did))
+    uid = store.get(f"user_by_did:{ident.did}")
     if ident.wallet_address:
-        owner = db.scalar(select(User).where(User.wallet_address == ident.wallet_address))
-        if owner is not None and owner.privy_did != ident.did:
+        owner = store.get(f"user_by_wallet:{ident.wallet_address}")
+        if owner is not None and owner != uid:
             raise HTTPException(409, "wallet already linked to another account")
-    if user is None:
-        user = User(privy_did=ident.did, wallet_address=ident.wallet_address)
-        db.add(user)
-    elif ident.wallet_address and user.wallet_address != ident.wallet_address:
-        user.wallet_address = ident.wallet_address
-    db.commit()
-    db.refresh(user)
+    if uid is None:
+        uid = store.incr("seq:user")
+        user = {"id": uid, "privy_did": ident.did, "wallet_address": None, "ens_name": None, "display_name": None}
+        store.set(f"user_by_did:{ident.did}", uid)
+    else:
+        user = store.get(f"user:{uid}")
+    if ident.wallet_address and user["wallet_address"] != ident.wallet_address:
+        # Atomic claim: two accounts racing for one wallet cannot both win.
+        if not store.claim(f"user_by_wallet:{ident.wallet_address}", uid) \
+                and store.get(f"user_by_wallet:{ident.wallet_address}") != uid:
+            raise HTTPException(409, "wallet already linked to another account")
+        if user["wallet_address"]:
+            store.delete_if(f"user_by_wallet:{user['wallet_address']}", uid)  # old wallet no longer maps to this user
+        user["wallet_address"] = ident.wallet_address
+        user["ens_name"] = None  # was verified against the old wallet; must be re-linked
+    store.set(f"user:{uid}", user)
     return user

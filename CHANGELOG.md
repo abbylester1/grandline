@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Vercel deployment, no database.** The API stores everything as JSON in Upstash Redis (in-memory store locally and
+  in tests); SQLAlchemy/SQLite/Postgres are removed. Battles are saved after every request and rebuilt on the next,
+  so the API runs on serverless functions. Rounds advance when a battle is read (`ROUND_INTERVAL_SECONDS`), replacing
+  a scheduler. New entrypoint `grandline_api/server.py`; guide in `docs/DEPLOY_VERCEL.md`.
+
 ## 0.1.0: MVP (mock execution)
 
 ### Added

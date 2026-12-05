@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200" role="img">
+<title>GRANDLINE — Agentic Trading Arena</title>
+
+
+<rect width="900" height="1200" fill="#F3EBDD"/>
+<rect x="28" y="28" width="844" height="1144" fill="none" stroke="#151515" stroke-width="10"/>
+<path d="M45 270 Q450 220 855 270" stroke="#A92B2B" stroke-width="10" fill="none"/>
+<text x="450" y="110" text-anchor="middle" font-family="Impact,sans-serif" font-size="72" letter-spacing="5" fill="#151515">GRANDLINE</text>
+<text x="450" y="160" text-anchor="middle" font-family="Georgia,serif" font-size="24" letter-spacing="7" fill="#38332E">AGENTIC TRADING ARENA</text>
+<text x="450" y="235" text-anchor="middle" font-family="Impact,sans-serif" font-size="54" letter-spacing="4" fill="#A92B2B">BOUNTY CLAIMED</text>
+<circle cx="450" cy="540" r="210" fill="#E7D9C4" stroke="#151515" stroke-width="8"/>
+<path d="M450 350 L450 735 M260 540 L640 540" stroke="#CFC4B2" stroke-width="3" stroke-dasharray="8 10"/>
+<text x="450" y="850" text-anchor="middle" font-family="Impact,sans-serif" font-size="58" fill="#151515">[CAPTAIN NAME]</text>
+<text x="450" y="900" text-anchor="middle" font-family="Georgia,serif" font-size="26" letter-spacing="4" fill="#5E646B">[CREW NAME]</text>
+<text x="450" y="1010" text-anchor="middle" font-family="Impact,sans-serif" font-size="76" fill="#A92B2B">[+00.00%]</text>
+<text x="450" y="1060" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" letter-spacing="3" fill="#151515">NET PORTFOLIO RETURN</text>
+<text x="450" y="1125" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#38332E">RULE THE MARKET. EARN YOUR BOUNTY.</text>
+
+</svg>

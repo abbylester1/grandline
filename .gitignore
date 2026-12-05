@@ -13,3 +13,13 @@ contracts/broadcast/
 *.egg-info/
 .pytest_cache/
 *.tsbuildinfo
+build/
+.vercel/
+
+# Foundry deps (installed by the pinned forge install in contracts/README) and build output
+contracts/lib/
+contracts/out/
+contracts/cache/
+
+# Brand kit reference boards: 16 MB, include unapproved look-alike characters (docs/ART_BIBLE.md). Keep local.
+assets/brand-kit/generated-art/

@@ -1,4 +1,4 @@
-"""LOCAL DEMO ONLY. Fake auth + mock engine. Refuses to start unless GRANDLINE_DEV_AUTH=1.
+"""DEMO ONLY. Fake auth + mock engine. Refuses to start unless GRANDLINE_DEV_AUTH=1 (and, on Vercel, GRANDLINE_PUBLIC_DEMO=1).
 
 Tokens look like `dev:alice`. This bypasses Privy entirely and must never be exposed publicly.
 """
@@ -12,8 +12,9 @@ from grandline.mocks import MockLLM
 from grandline_ens.reader import FakeEns
 
 from .auth import AuthError, Identity
-from .engine import MockEngineFactory
+from .engine import MockEngineFactory, engine_factory_from_env
 from .main import create_app, utcnow
+from .store import store_from_env
 
 
 class DevVerifier:
@@ -41,6 +42,13 @@ class DemoLLM(MockLLM):
         out["reasoning"] = (f"{self.style}: WETH momentum {mom:+.2%}, " + ("entering" if buy else "standing aside"))
         return out
 
+    def dump_state(self) -> dict:
+        return {**super().dump_state(), "n": self.n}
+
+    def load_state(self, d: dict) -> None:
+        super().load_state(d)
+        self.n = d["n"]
+
     def _trader(self, p):
         self.n += 1
         cap = p["max_trade_amount"]
@@ -51,6 +59,8 @@ class DemoLLM(MockLLM):
 class DemoFactory(MockEngineFactory):
     def build(self, rules, crew_ids, starting, clock):
         eng = super().build(rules, crew_ids, starting, clock)
+        if self.llm:  # GRANDLINE_LLM=claude: keep the real agents
+            return eng
         for cid, style in zip(crew_ids, ("trend", "contrarian")):
             eng.crews[cid].runner.deps.llm = DemoLLM(style, clock)
         return eng
@@ -62,8 +72,11 @@ def create_dev_app():
     ens = FakeEns()
     for name in ("alice", "bob"):
         ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
-    return create_app(DevVerifier(), os.environ.get("DATABASE_URL", "sqlite://"), DemoFactory(seed=11), ens,
-                      cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","))
+    env = engine_factory_from_env()  # demo auth, but real market/executor when GRANDLINE_MARKET/EXECUTION are set
+    factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor)
+    return create_app(DevVerifier(), store_from_env(), factory, ens,
+                      cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
+                      round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
 
 
 if os.environ.get("GRANDLINE_DEV_AUTH") == "1":
