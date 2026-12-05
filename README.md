@@ -17,6 +17,9 @@ ETHGlobal Agentic Markets Hackathon MVP. Testnet only.
 | Backend | Python, FastAPI, Pydantic, PostgreSQL |
 | Contracts | Solidity, Foundry |
 
+## About and releases
+Built by Abhinav. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md).
+
 ## Docs
 - [PRD](docs/PRD.md)
 - [Build pack](docs/BUILD_PACK.md): staged issues, tasks, acceptance tests
