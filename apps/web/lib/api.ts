@@ -69,4 +69,4 @@ export const fmtUnits = (s: string | undefined, dp = 2) => (s == null ? "-" : (N
 export const short = (s: string | null | undefined, n = 6) => (s ? (s.length > 2 * n + 2 ? `${s.slice(0, n + 2)}…${s.slice(-4)}` : s) : "-");
 
 export type EnsAgent = { name: string; role: string; crew: string; context: string | null; endpoints: Record<string, string>; address: string | null };
-export type EnsCrew = { crew: string; captain: string | null; agents: Record<string, EnsAgent> };
+export type EnsCrew = { crew: string; captain: string | null; payment_preference: { chain_id: number; token: string | null }[] | null; agents: Record<string, EnsAgent> };

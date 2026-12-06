@@ -18,6 +18,7 @@ UNIVERSAL_RESOLVER_V2 = "0x24e1d8e068620b647ca097f961a61055f4f42d72"
 class EnsReader(Protocol):
     def address(self, name: str) -> str | None: ...
     def text(self, name: str, key: str) -> str | None: ...
+    def data(self, name: str, key: str) -> bytes | None: ...
 
 
 def _sel(sig: str) -> bytes:
@@ -27,12 +28,36 @@ def _sel(sig: str) -> bytes:
 SEL_RESOLVE = _sel("resolve(bytes,bytes)")
 SEL_ADDR = _sel("addr(bytes32)")               # 0x3b3b57de
 SEL_TEXT = _sel("text(bytes32,string)")        # 0x59d1d43c
+SEL_DATA = _sel("data(bytes32,string)")        # 0xecbfada3 (ENSIP-24 data records)
 
 
 def encode_text_call(node: bytes, key: str) -> bytes:
     kb = key.encode()
     pad = (-len(kb)) % 32
     return SEL_TEXT + node + (64).to_bytes(32, "big") + len(kb).to_bytes(32, "big") + kb + b"\x00" * pad
+
+
+def parse_payment_preference(raw: bytes | None) -> list[dict] | None:
+    """ENSIP-31: concatenated ERC-7930 v1 entries. Any malformed entry voids the whole record (spec), so return None.
+    Only eip155 chains are understood; token is None for the chain's native asset."""
+    if not raw:
+        return None
+    out, i = [], 0
+    while i < len(raw):
+        if len(raw) - i < 6 or raw[i:i + 2] != b"\x00\x01" or raw[i + 2:i + 4] != b"\x00\x00":
+            return None
+        ref_len = raw[i + 4]
+        j = i + 5 + ref_len
+        if ref_len == 0 or j >= len(raw):
+            return None
+        chain_id = int.from_bytes(raw[i + 5:j], "big")
+        addr_len = raw[j]
+        if j + 1 + addr_len > len(raw) or addr_len not in (0, 20):
+            return None
+        token = "0x" + raw[j + 1:j + 1 + addr_len].hex() if addr_len else None
+        out.append({"chain_id": chain_id, "token": token})
+        i = j + 1 + addr_len
+    return out
 
 
 def decode_string(data: bytes) -> str | None:
@@ -88,18 +113,32 @@ class RpcEnsReader:
         res = self._resolve(normalize(name), encode_text_call(namehash(name), key))
         return decode_string(res) if res else None
 
+    def data(self, name: str, key: str) -> bytes | None:
+        kb = key.encode()
+        call = SEL_DATA + namehash(name) + (64).to_bytes(32, "big") + _abi_bytes(kb)
+        res = self._resolve(normalize(name), call)
+        if not res or len(res) < 64:
+            return None
+        off = int.from_bytes(res[:32], "big")
+        n = int.from_bytes(res[off:off + 32], "big")
+        return res[off + 32: off + 32 + n] or None
+
 
 @dataclass
 class FakeEns:
     """In-memory ENS for tests and offline demos."""
     addresses: dict[str, str] = field(default_factory=dict)
     texts: dict[tuple[str, str], str] = field(default_factory=dict)
+    datas: dict[tuple[str, str], bytes] = field(default_factory=dict)
 
     def address(self, name):
         return self.addresses.get(normalize(name))
 
     def text(self, name, key):
         return self.texts.get((normalize(name), key))
+
+    def data(self, name, key):
+        return self.datas.get((normalize(name), key))
 
     def set(self, name: str, address: str | None = None, **records: str):
         n = normalize(name)
@@ -160,4 +199,5 @@ def discover_crew(reader: EnsReader, crew_name: str) -> dict:
     """Crew name -> its three agent identities (all must verify)."""
     n = normalize(crew_name)
     agents = {r: discover_agent(reader, f"{r}.{n}") for r in ROLES}
-    return {"crew": n, "captain": reader.text(n, "grandline.captain"), "agents": agents}
+    return {"crew": n, "captain": reader.text(n, "grandline.captain"), "agents": agents,
+            "payment_preference": parse_payment_preference(reader.data(n, "payment-preference"))}

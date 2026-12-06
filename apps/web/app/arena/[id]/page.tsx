@@ -13,6 +13,8 @@ import { usePoll } from "@/lib/hooks";
 // ENS text records are untrusted: only render http(s) links (blocks javascript: and data: URLs).
 const httpUrl = (u?: string) => { try { const p = new URL(u ?? ""); return p.protocol === "https:" || p.protocol === "http:" ? p.href : null; } catch { return null; } };
 
+const CHAIN_NAMES: Record<number, string> = { 1: "Ethereum", 8453: "Base", 84532: "Base Sepolia", 11155111: "Sepolia" };
+
 type Tab = "timeline" | "transactions" | "risk" | "economy" | "ens";
 const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"], ["ens", "ENS identity"]];
 const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
@@ -191,6 +193,7 @@ export default function Arena() {
                 <div className="text-xs uppercase tracking-wider text-line">{c.name} · {ensNames[i]} · live from Sepolia ENS records</div>
                 {e ? (<>
                   <div className="num text-xs text-line">captain {e.captain ? short(e.captain) : "unset"}</div>
+                  {e.payment_preference?.length ? <div className="num text-xs text-line">payment-preference (ENSIP-31): {e.payment_preference.map((p) => `${p.token ? short(p.token) : "native"} on ${CHAIN_NAMES[p.chain_id] ?? `chain ${p.chain_id}`}`).join(", ")}</div> : null}
                   {Object.values(e.agents).map((a) => (<div key={a.name} className="mt-2">
                     <div className="num">{a.name}</div>
                     <div className="text-sm text-line">{a.context}</div>
