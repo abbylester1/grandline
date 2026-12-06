@@ -75,6 +75,9 @@ GET_SLOT0 = "0xc815641c"  # StateView.getSlot0(bytes32), from `cast sig`
 GET_LIQUIDITY = "0xfa6793d5"  # StateView.getLiquidity(bytes32)
 
 
+MAX_USABLE_TICK = 887000  # v4 ticks span +-887272; at the edge the pool is drained
+
+
 class PoolPriceMarket:
     """MarketDataProvider reading one Uniswap v4 pool through the periphery StateView lens over JSON-RPC.
 
@@ -110,12 +113,17 @@ class PoolPriceMarket:
         sqrt_price = int.from_bytes(raw[:32], "big")
         if sqrt_price == 0:
             raise ConnectionError("pool not initialized")
+        tick = int.from_bytes(raw[32:64], "big", signed=True)
+        if abs(tick) >= MAX_USABLE_TICK:
+            raise ConnectionError("pool price is at its limit: no liquidity left to trade against")
         p1_per_0 = (sqrt_price / 2**96) ** 2 * 10 ** (self.d0 - self.d1)  # token1 per whole token0
         if self.quote == self.t1:
             self._prices = {self.t0: p1_per_0, self.t1: 1.0}
         else:
             self._prices = {self.t0: 1.0, self.t1: 1 / p1_per_0}
         self._liq = float(int.from_bytes(self._call(GET_LIQUIDITY)[:32], "big"))
+        if self._liq == 0:
+            raise ConnectionError("pool has no liquidity")
         for t, p in self._prices.items():
             self._hist[t].append(p)
 

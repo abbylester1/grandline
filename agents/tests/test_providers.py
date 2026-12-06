@@ -87,14 +87,14 @@ def test_crew_round_runs_on_claude_and_pool_prices(clock):
     assert len(msgs.calls) >= 3  # navigator, trader, riskmaster each went through the Claude client
 
 
-def pool_transport(sqrt_price: int, liquidity: int = 10**18, error: bool = False):
+def pool_transport(sqrt_price: int, liquidity: int = 10**18, error: bool = False, tick: int = 0):
     def handler(request: httpx.Request) -> httpx.Response:
         call = json.loads(request.content)["params"][0]
         if error:
             return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "boom"}})
         value = sqrt_price if call["data"].startswith(GET_SLOT0) else liquidity
         assert call["data"].startswith((GET_SLOT0, GET_LIQUIDITY)) and len(call["data"]) == 10 + 64
-        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": "0x" + value.to_bytes(32, "big").hex() + "00" * 96})
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": "0x" + value.to_bytes(32, "big").hex() + (tick % 2**256).to_bytes(32, "big").hex() + "00" * 64})
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
@@ -128,3 +128,10 @@ def test_pool_price_state_roundtrip_and_momentum():
 def test_pool_price_fails_closed(http):
     with pytest.raises(ConnectionError):
         market(http()).snapshot(["WETH"])
+
+
+def test_pool_price_fails_closed_when_drained():
+    with pytest.raises(ConnectionError, match="no liquidity"):
+        market(pool_transport(sqrt_for(2000.0), liquidity=0)).snapshot(["WETH"])
+    with pytest.raises(ConnectionError, match="limit"):
+        market(pool_transport(4295128740, tick=-887272)).snapshot(["WETH"])
