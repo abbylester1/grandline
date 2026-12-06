@@ -7,7 +7,7 @@ Last updated 2026-12-06. Tick an item when it is resolved; I will update the sta
 | # | Item | Blocks | Status |
 |---|---|---|---|
 | A1 | **Public GitHub repo** (`owner/name`), or connect GitHub at claude.ai/connect-github and start a session with it | Pushing code; Uniswap track requires a public repo | DONE. Public at github.com/abbylester1/grandline. |
-| A2 | **ETHGlobal prize briefs** (URL or pasted text) for Hedera, Uniswap, ENS, plus event name, dates, submission deadline | Confirming eligibility. Briefs are the authority; I have only your summary. My search could not find an event named "Agentic Markets". | PENDING |
+| A2 | **ETHGlobal prize briefs** for Hedera, Uniswap, ENS | Confirming eligibility | PARTLY DONE 2026-12-06: read from ethglobal.com/events/agenticmarkets/prizes (see section F). Still missing: submission deadline and event dates (schedule page 404s, info page is links only). |
 | A3 | **Hedera track choice**: Most Profitable Agent, Smartest DeFi Agent, or both | Scope of Stage 4 DeFi work | DECIDED 2026-12-05: Most Profitable Agent first. |
 | A4 | **Hedera DeFi action**: which protocol and what the agent decides (Agent Kit has no DEX tool) | S4-1d, DeFi track | PENDING |
 | A5 | **Hedera revenue counterparty**: who pays the agent? I built a pay-per-insight invoice flow; need a real external payer account | Revenue proof on HashScan | PENDING. Ledger and seller are built and tested with fakes. |
@@ -56,3 +56,28 @@ Last updated 2026-12-06. Tick an item when it is resolved; I will update the sta
 viem event indexer (S3-2) | Hedera client via Agent Kit | Hedera Most Profitable flow with a real payer (A5)
 
 Done 2026-12-05: README Uniswap section; ENS writer (`python -m grandline_ens.writer` prints the `cast send` commands the name owner runs; agent endpoints point at the API's `/ens/agents/<name>`); arena shows each crew's Hedera agent economy (empty until payments are recorded). 
+
+## F. Prize requirements (from ethglobal.com/events/agenticmarkets/prizes, read 2026-12-06)
+Uniswap and ENS qualification text was cut off on the page read; re-check the prize pages before submitting.
+
+**Hedera: Most Profitable Agent** ($7,000: 4k / 2k / 1k)
+- [ ] Agent with its own Hedera account that earns (at least one payment for work) and spends (pays for at least one input). Needs A5, B3, Hedera client.
+- [ ] Revenue and cost ledger for the demo period, viewable on HashScan. Ledger code exists (tested with fakes only).
+- [ ] Revenue from counterparties other than the builder; own wallets do not count (A5).
+- [ ] Public repo with README covering setup, architecture and the economic model. README has setup and architecture; economic model section missing.
+- [ ] Demo video, 5 minutes or less.
+- Extra: mainnet revenue, other teams' agents as payers, ledger on HCS, ERC-8004 or HCS-14 identity.
+
+**Hedera: Smartest DeFi Agent** ($7,000): AI agent that decides on and executes a DeFi action on Hedera testnet or mainnet; repo README on decisions; 5 min demo. Needs A4. Not started.
+
+**Uniswap Foundation: Build with Uniswap** ($3,000 / 1,500 / 1,000 / 500)
+- [x] Public repo, open-source code (MIT).
+- [ ] `FEEDBACK.md` at repo root (does not exist yet; fill from real build friction).
+- [ ] Completed Uniswap feedback form submission (B5, yours).
+- Submissions without these are audited before winners are finalized.
+
+**ENS: Best Integration of AI Agents with ENSv2** ($5,000: 2k / 1.5k / 1k / 500)
+- [ ] ENS must clearly improve agent identity or discoverability, not be cosmetic. Subname and record planning exists; nothing on-chain yet (A6, B4).
+- Reference specs: ENSIP-25, 26, 28, 31; ENSv2 docs.
+
+**Not eligible / not targeted:** Hedera "Built on Hedera" ($1,000) and the second Uniswap prize are Continuity Track only. Tachi and ParticleCS prizes are out of scope.
