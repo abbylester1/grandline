@@ -223,7 +223,9 @@ def test_battle_closes_and_settles_itself_when_the_creator_never_returns():
     clock.t = T0 + timedelta(minutes=10)
     assert a.get(f"/battles/{bid}").json()["status"] == "ACTIVE"
     clock.t = T0 + timedelta(seconds=3601)  # window over, nobody pressed End
-    assert b.get(f"/battles/{bid}").json()["status"] == "SETTLING"
+    closed = b.get(f"/battles/{bid}").json()
+    assert closed["status"] == "SETTLING"
+    assert closed["rounds_missed"] == 60 - closed["round"] and closed["rounds_missed"] > 0  # nobody was watching
     clock.t = T0 + timedelta(seconds=3600 + 599)
     assert a.get(f"/battles/{bid}").json()["status"] == "SETTLING"  # still inside the grace period
     clock.t = T0 + timedelta(seconds=3600 + 601)

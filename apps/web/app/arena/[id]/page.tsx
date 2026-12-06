@@ -163,10 +163,14 @@ export default function Arena() {
             <span className="uppercase tracking-wider">Your move, creator</span>
             {next ? <button className="btn btn-primary !py-1" onClick={() => act(next.path)}>{next.label}</button>
               : <span className="text-sm text-line">Start unlocks when both crews have joined.</span>}
+            {st.key === "live" && crews.map((c, i) => P[i]?.halted && (
+              <button key={c.id} className="btn btn-ghost !py-1" onClick={() => act(`crews/${c.id}/resync`)}
+                title="Rebase this crew's books to its on-chain balances so it can trade again. Tokens that arrived without a trade are not credited.">Resync {c.name}</button>))}
             {st.key === "live" && <button className="btn btn-ghost !py-1" aria-pressed={auto} onClick={() => setAuto(!auto)} title="Runs a round every 3 seconds">{auto ? "Stop auto-run" : "Auto-run rounds"}</button>}
           </div>);
       })()}
       {err && <p className="gl-alert" role="alert">{err}</p>}
+      {!!b.rounds_missed && b.rounds_missed > 0 && <p className="text-xs text-line" role="note">{b.rounds_missed} round{b.rounds_missed > 1 ? "s" : ""} did not run: rounds only advance while someone has the arena open, and the chain stops trading at the deadline.</p>}
 
       {/* Lifecycle panels */}
       {phase === "LOBBY" && (

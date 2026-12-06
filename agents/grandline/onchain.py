@@ -237,3 +237,49 @@ class OnchainQuotes:
         if out < spot.amount_out * (1 - self.max_deviation):
             return spot
         return Quote(token_in=token_in, token_out=token_out, amount_in=amount_in, amount_out=out, timestamp=self.clock())
+
+
+class ChainFinalizer:
+    """Closes the on-chain battle (`endBattle`, then `completeBattle`) once the app has settled it, so the executors'
+    funds can be withdrawn without a manual admin step. Needs the BattleManager admin key, which is far more powerful
+    than the swap operator key: keep it off the server unless you accept that, and prefer a narrower settler role."""
+
+    def __init__(self, rpc: Rpc, chain_id: int, admin_key: str, manager: str, poll: float = 2.0, timeout: float = 90.0):
+        from eth_utils import keccak
+        self.rpc, self.chain_id, self.manager, self.poll, self.timeout = rpc, chain_id, manager, poll, timeout
+        self._account = Account.from_key(admin_key)
+        sel = lambda sig: "0x" + keccak(text=sig)[:4].hex()  # noqa: E731
+        self.STATUS, self.END, self.COMPLETE = sel("statusOf(uint256)"), sel("endBattle(uint256)"), sel("completeBattle(uint256)")
+
+    def status(self, battle_id: int) -> int:
+        return int(self.rpc("eth_call", {"to": self.manager, "data": self.STATUS + _word(battle_id)}, "latest"), 16)
+
+    def _send(self, data: str) -> str:
+        tx = {"from": self._account.address, "to": self.manager, "data": data}
+        self.rpc("eth_call", tx, "latest")  # a revert here (e.g. window not over yet) costs no gas
+        gas = int(int(self.rpc("eth_estimateGas", tx), 16) * 1.2)
+        nonce = int(self.rpc("eth_getTransactionCount", self._account.address, "pending"), 16)
+        tip = int(self.rpc("eth_maxPriorityFeePerGas"), 16)
+        base_fee = int(self.rpc("eth_getBlockByNumber", "latest", False)["baseFeePerGas"], 16)
+        signed = self._account.sign_transaction({"chainId": self.chain_id, "nonce": nonce, "to": self.manager, "data": data,
+                                                 "value": 0, "gas": gas, "maxPriorityFeePerGas": tip,
+                                                 "maxFeePerGas": 2 * base_fee + tip, "type": 2})
+        h = self.rpc("eth_sendRawTransaction", "0x" + signed.raw_transaction.hex().removeprefix("0x"))
+        deadline = time.monotonic() + self.timeout
+        while time.monotonic() < deadline:
+            r = self.rpc("eth_getTransactionReceipt", h)
+            if r:
+                if int(r["status"], 16) != 1:
+                    raise RuntimeError(f"{h} reverted")
+                return h
+            time.sleep(self.poll)
+        raise TimeoutError(f"no receipt for {h}")
+
+    def finalize(self, battle_id: int) -> list[str]:
+        """Bring the on-chain battle to COMPLETED from wherever it is. Returns the transaction hashes sent."""
+        sent = []
+        if self.status(battle_id) == 2:  # ACTIVE
+            sent.append(self._send(self.END + _word(battle_id)))
+        if self.status(battle_id) == 3:  # SETTLING
+            sent.append(self._send(self.COMPLETE + _word(battle_id)))
+        return sent

@@ -27,7 +27,7 @@ export type CrewDetail = { id: string; name: string; emblem: string | null; capt
 export type BattleStatus = "CREATED" | "CREWS_REGISTERED" | "ACTIVE" | "SETTLING" | "COMPLETED";
 export type BattleSummary = { id: number; status: BattleStatus; creator_id: number; winner: string | null; crew_details: CrewDetail[]; starting_capital: string; duration_seconds: number };
 export type Battle = BattleSummary & {
-  mode: "mock" | "onchain"; round: number; server_time: string; chain_id: number; pool_id: string; start_time: string | null; end_time: string | null;
+  mode: "mock" | "onchain"; round: number; rounds_missed?: number; chain_finalize?: { ok: boolean; tx?: string[]; error?: string } | null; server_time: string; chain_id: number; pool_id: string; start_time: string | null; end_time: string | null;
   rules: { max_trade_usdc: number; max_slippage_bps: number; max_drawdown_bps: number; max_daily_loss_bps: number; duration_seconds: number; allowed_tokens: string[] };
 };
 export type Snapshot = { round: number; timestamp: string; nav: number; net_return_pct: number; drawdown_bps?: number };
