@@ -70,7 +70,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 | Agent economy on Hedera | Live on testnet: net-positive agent, transactions in [Hedera agent economy](#hedera-agent-economy) |
 | Claude-driven crews in the hosted demo | Pending: the demo crews run preset strategies |
 
-**Live demo (testnet): https://grandline1-one.vercel.app** · demo sign-in, no wallet needed.
+**Live demo (testnet): https://grandline1-one.vercel.app** · sign in with email (Privy), no wallet needed.
 
 ## Quick start
 
@@ -78,7 +78,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 git clone https://github.com/abbylester1/grandline && cd grandline
 cd contracts && forge test                      # 18 tests, no wallet needed
 cd .. && python -m venv .venv && .venv/bin/pip install -e agents -e integrations -e "apps/api[dev]"
-.venv/bin/python -m pytest agents apps/api integrations -q   # 116 tests
+.venv/bin/python -m pytest agents apps/api integrations -q   # 131 tests
 cd apps/web && npm install && npm run dev       # web app on :3000
 ```
 

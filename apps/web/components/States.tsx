@@ -2,6 +2,16 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 
+/** Plain-words explainer shown next to every login button. */
+export function LoginHint() {
+  return (
+    <p className="mt-2 max-w-md text-sm text-slate">
+      <strong>Have a wallet?</strong> Pick it in the next step. <strong>No wallet?</strong> Use your email and we create a free one for you.
+      Testnet only: no real funds.
+    </p>
+  );
+}
+
 /** Logged-out wall: same container and heading style as the page it replaces, with a way forward. */
 export function LoginGate({ kicker, title, children }: { kicker: string; title: string; children?: React.ReactNode }) {
   const auth = useAuth();
@@ -11,6 +21,7 @@ export function LoginGate({ kicker, title, children }: { kicker: string; title: 
       <h1 className="headline mt-1 text-6xl">{title}</h1>
       {children}
       <button className="btn btn-primary mt-6" onClick={() => auth.login()}>Log in</button>
+      <LoginHint />
     </div>
   );
 }
