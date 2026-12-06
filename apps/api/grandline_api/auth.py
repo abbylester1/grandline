@@ -92,11 +92,10 @@ def current_user(
         if owner is not None and owner != uid:
             raise HTTPException(409, "wallet already linked to another account")
     if uid is None:
-        uid = store.incr("seq:user")
-        user = {"id": uid, "privy_did": ident.did, "wallet_address": None, "ens_name": None, "display_name": None}
-        store.set(f"user_by_did:{ident.did}", uid)
-    else:
-        user = store.get(f"user:{uid}")
+        mine = store.incr("seq:user")
+        # Atomic: two first requests from one login (the web app fires several at once) must end up as one user.
+        uid = mine if store.claim(f"user_by_did:{ident.did}", mine) else store.get(f"user_by_did:{ident.did}")
+    user = store.get(f"user:{uid}") or {"id": uid, "privy_did": ident.did, "wallet_address": None, "ens_name": None, "display_name": None}
     if ident.wallet_address and user["wallet_address"] != ident.wallet_address:
         # Atomic claim: two accounts racing for one wallet cannot both win.
         if not store.claim(f"user_by_wallet:{ident.wallet_address}", uid) \

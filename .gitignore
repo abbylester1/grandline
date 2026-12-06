@@ -30,3 +30,6 @@ rehearsal.json
 
 privy_key.pem
 *.pem
+
+# never commit keys
+*.pem

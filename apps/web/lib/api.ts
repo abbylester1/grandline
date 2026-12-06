@@ -14,7 +14,9 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     cache: "no-store",
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  // A gateway error (502/504) answers with HTML; show the status, not a JSON syntax error.
+  let data: { detail?: unknown } | null = null;
+  try { data = text ? JSON.parse(text) : null; } catch { if (res.ok) throw new ApiError(res.status, "The server sent an unreadable answer."); }
   if (!res.ok) throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : `HTTP ${res.status}`);
   return data as T;
 }

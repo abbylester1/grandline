@@ -308,3 +308,12 @@ def test_captain_avatar_saved_and_validated():
     assert c.post("/captains/me/avatar", json={"avatar": "../etc/passwd"}, headers=H("did:alice")).status_code == 422
     assert c.get("/me", headers=H("did:alice")).json()["avatar"] == "navigator-b"
     assert c.get("/captains/1").json()["avatar"] == "navigator-b"
+
+
+def test_first_requests_from_one_login_create_one_user(ctx):
+    """protects: concurrent first requests for one Privy login resolve to a single user id.
+    fails_when: each request mints its own user and the login ends up split across accounts."""
+    c, _ = ctx
+    c.app.state.store.claim("user_by_did:did:racer", 99)  # another request already claimed this login but has not saved the user yet
+    r = c.get("/me", headers=H("did:racer"))
+    assert r.status_code == 200 and r.json()["id"] == 99
