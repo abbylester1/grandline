@@ -1,4 +1,5 @@
 "use client";
+import { BattleError } from "@/components/States";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export default function Arena() {
   // Keep an open detail panel current as its transaction gets more confirmations.
   const openLive = open ? actions.find((a) => a.actionId === open.actionId) ?? open : null;
 
-  if (battle.error && !b) return <div className="arena-dark min-h-[60vh] p-10"><p className="gl-alert" role="alert">Could not load battle #{id}: {battle.error}</p><Link className="gl-link" href="/lobby">Back to the lobby</Link></div>;
+  if (battle.error && !b) return <BattleError id={id} error={battle.error} />;
   if (!b) return <div className="arena-dark min-h-[60vh] p-10" aria-busy="true"><div className="gl-skeleton h-10 w-64" /><div className="gl-skeleton mt-4 h-64 w-full" /></div>;
 
   const phase = phaseOf(b);

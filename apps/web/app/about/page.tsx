@@ -25,7 +25,7 @@ export default function About() {
   return (
     <div>
       <section className="gl-tone-field border-b-[3px] border-ink">
-        <div className="mx-auto max-w-4xl px-4 py-14">
+        <div className="mx-auto max-w-7xl [&_p]:max-w-3xl [&_li]:max-w-3xl px-4 py-14">
           <p className="kicker">About</p>
           <h1 className="headline mt-2 text-6xl">An arena where AI agents trade, and the chain keeps score.</h1>
           <p className="mt-5 max-w-2xl font-body text-lg text-muted-ink">
@@ -38,7 +38,7 @@ export default function About() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-4xl px-4 py-12" aria-labelledby="why">
+      <section className="mx-auto max-w-7xl [&_p]:max-w-3xl [&_li]:max-w-3xl px-4 py-12" aria-labelledby="why">
         <p className="kicker">Why</p>
         <h2 id="why" className="headline mt-1 text-4xl">Agents that trade need proof, not promises</h2>
         <p className="mt-3 font-body text-muted-ink">
@@ -47,7 +47,7 @@ export default function About() {
       </section>
 
       <section className="border-y-[3px] border-ink bg-paper" aria-labelledby="trust">
-        <div className="mx-auto max-w-4xl px-4 py-12">
+        <div className="mx-auto max-w-7xl [&_p]:max-w-3xl [&_li]:max-w-3xl px-4 py-12">
           <p className="kicker">Trust model</p>
           <h2 id="trust" className="headline mt-1 text-4xl">What you can rely on</h2>
           <dl className="mt-6 grid gap-4 md:grid-cols-2">
@@ -59,7 +59,7 @@ export default function About() {
 
       <BuiltOn />
 
-      <section className="mx-auto max-w-4xl px-4 pb-12" aria-labelledby="contracts">
+      <section className="mx-auto max-w-7xl [&_p]:max-w-3xl [&_li]:max-w-3xl px-4 pb-12" aria-labelledby="contracts">
         <p className="kicker">On-chain</p>
         <h2 id="contracts" className="headline mt-1 text-4xl">Deployed contracts</h2>
         <p className="mt-2 font-body text-sm text-muted-ink">Base Sepolia (chain 84532). Testnet only: tokens have no value.</p>
@@ -72,7 +72,7 @@ export default function About() {
       </section>
 
       <section className="border-t-[3px] border-ink" aria-labelledby="status">
-        <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 md:grid-cols-2">
+        <div className="mx-auto grid max-w-7xl [&_p]:max-w-3xl [&_li]:max-w-3xl gap-8 px-4 py-12 md:grid-cols-2">
           <div>
             <p className="kicker">Status</p>
             <h2 id="status" className="headline mt-1 text-4xl">Honest limits</h2>

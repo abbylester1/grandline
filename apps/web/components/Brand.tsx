@@ -43,6 +43,7 @@ export function Character({ role, side, className = "" }: { role: Role; side: Si
 }
 
 /** Crew side from a stored emblem value ("crew-a" / "crew-b"); older free-text emblems fall back to A. */
-export const sideOf = (emblem: string | null | undefined): Side => (emblem === "crew-b" ? "B" : "A");
+/** Side from the emblem; when a crew has none, fall back to its seat in the battle (second seat = B). */
+export const sideOf = (emblem: string | null | undefined, seat = 0): Side => (emblem === "crew-b" || (!emblem && seat === 1) ? "B" : "A");
 /** Faction identity per side (Art Bible v1.0 §5). Storytelling only; says nothing about strategy or safety. */
 export const FACTION: Record<Side, string> = { A: "Red Tide", B: "Blue Horizon" };

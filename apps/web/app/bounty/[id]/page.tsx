@@ -1,4 +1,5 @@
 "use client";
+import { BattleError } from "@/components/States";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PosterSVG, downloadPng } from "@/components/Poster";
@@ -12,7 +13,7 @@ export default function Bounty() {
   const battle = usePoll(() => api<Battle>(`/battles/${id}`), 0, [id]);
   const board = usePoll(() => api<Leaderboard>(`/battles/${id}/leaderboard`), 0, [id]);
   const b = battle.data, r = board.data?.result;
-  if (battle.error && !b) return <p className="gl-alert m-10" role="alert">Could not load battle #{id}: {battle.error}</p>;
+  if (battle.error && !b) return <BattleError id={id} error={battle.error} />;
   if (!b || !board.data) return <p className="p-10" aria-busy="true">Loading…</p>;
   if (!r || !r.winner) return (
     <div className="mx-auto max-w-3xl px-4 py-14 text-center">
@@ -30,7 +31,7 @@ export default function Bounty() {
   const poster = { crew: win.name, captain, side: sideOfCrew(win.id), returnPct: wr.net_return_pct,
     trades: wr.trades, rejected: wr.rejected, opponent: lose?.name ?? "rival", simulated: mock, battleId: b.id };
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1fr_380px]">
+    <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-[1fr_380px]">
       <div className="mx-auto w-full max-w-[420px] panel-manga p-0"><PosterSVG d={poster} /></div>
       <div>
         <p className="kicker">Leaderboard · Battle #{b.id}</p>

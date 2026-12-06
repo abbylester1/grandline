@@ -5,6 +5,7 @@ import { CrewEmblem, Emblem, sideOf } from "@/components/Brand";
 import { api, fmtPct, short, type BattleSummary, type Leaderboard, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
+import { LoginGate } from "@/components/States";
 
 type Profile = { record: { battles: number; wins: number; best_net_return_pct: number | null } };
 type HistoryRow = { battle: BattleSummary; crewName: string; won: boolean; ret: number | null };
@@ -33,14 +34,14 @@ export default function CaptainPage() {
     try { await api("/captains/me/ens", { headers: await auth.headers(), body: { name: ens } }); setMsg("Linked."); await me.refresh(); }
     catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   }
-  if (!auth.authenticated) return <p className="mx-auto max-w-3xl px-4 py-10">Log in to see your captain profile.</p>;
+  if (!auth.authenticated) return <LoginGate kicker="Captain" title="Your captain profile"><p className="mt-2 font-body text-muted-ink">Log in to see your crews, record and bounty.</p></LoginGate>;
   const m = me.data;
   const H = history.data ?? [];
   const bounty = H.filter((h) => h.won).reduce((s, h) => s + bountyOf(h.ret), 0);
   const firstCrew = m?.crews[0];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-7xl px-4 py-10">
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
         {/* Captain portrait: the captain's crew emblem (the brand kit has no captain portraits yet). */}
         <div className="panel-manga screentone p-6">

@@ -1,11 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img">
-<title>GRANDLINE — Agentic Trading Arena</title>
-
-
+<title>GRANDLINE crew A emblem</title>
 <circle cx="180" cy="180" r="150" fill="#F3EBDD" stroke="#151515" stroke-width="12"/>
-<circle cx="180" cy="180" r="126" fill="none" stroke="#A92B2B" stroke-width="8" stroke-dasharray="12 8"/>
-<path d="M180 48 L198 135 L180 119 L162 135 Z" fill="#A92B2B"/>
-<path d="M75 220 Q180 260 285 220 M95 250 Q180 280 265 250" fill="none" stroke="#151515" stroke-width="10" stroke-linecap="round"/>
-<text x="180" y="205" font-family="Impact,sans-serif" font-size="110" text-anchor="middle" fill="#151515">A</text>
-
+<circle cx="180" cy="180" r="124" fill="none" stroke="#A92B2B" stroke-width="6"/>
+<path fill="#151515" fill-rule="evenodd" d="M180 78 L238 238 L206 238 L195 206 L165 206 L154 238 L122 238 Z M180 128 L169 176 L191 176 Z"/>
+<path d="M118 276 Q180 296 242 276" fill="none" stroke="#A92B2B" stroke-width="9" stroke-linecap="round"/>
 </svg>
