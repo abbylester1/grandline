@@ -72,7 +72,7 @@ Uniswap and ENS qualification text was cut off on the page read; re-check the pr
 
 **Uniswap Foundation: Build with Uniswap** ($3,000 / 1,500 / 1,000 / 500)
 - [x] Public repo, open-source code (MIT).
-- [ ] `FEEDBACK.md` at repo root (does not exist yet; fill from real build friction).
+- [ ] `FEEDBACK.md` at repo root: file exists but is an empty template. Fill from real build friction (hook mining, permission bits, testnet addresses, docs gaps).
 - [ ] Completed Uniswap feedback form submission (B5, yours).
 - Submissions without these are audited before winners are finalized.
 
