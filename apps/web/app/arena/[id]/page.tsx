@@ -2,7 +2,7 @@
 import { BattleError } from "@/components/States";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavChart } from "@/components/NavChart";
 import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battle";
 import { CrewEmblem, sideOf, type Side } from "@/components/Brand";
@@ -17,6 +17,8 @@ const httpUrl = (u?: string) => { try { const p = new URL(u ?? ""); return p.pro
 
 const CHAIN_NAMES: Record<number, string> = { 1: "Ethereum", 8453: "Base", 84532: "Base Sepolia", 11155111: "Sepolia" };
 
+// Deployed GrandlineBattleHook on Base Sepolia (see README).
+const HOOK = "0xF83c4615045a1a6801abB4119fcbbD4e743b40C0";
 type Tab = "timeline" | "transactions" | "risk" | "more";
 const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["more", "Economy & ENS"]];
 const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
@@ -106,6 +108,7 @@ export default function Arena() {
         {st.key === "live" && <span className="num gl-timer" aria-label="Time left">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>}
         <span className={`num gl-feed ${stale || feed.error ? "is-bad" : ""}`} role="status">
           {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `${st.key === "live" ? "Live" : "Updated"} · ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
+        <span className="gl-feed">Read-only · no keys on this page</span>
         <ul className="gl-chips" aria-label="Battle summary">
           {([["Network", network], ["Round", b.round], ["Capital", `${fmtUnits(b.starting_capital, 0)} USDC each`]] as const).map(([k, v]) => (
             <li key={k} className="gl-chip"><span>{k}</span> <b className="num">{v}</b></li>))}
@@ -124,6 +127,26 @@ export default function Arena() {
           </ol>
         </details>
       </header>
+
+      {live && crews.length === 2 && (() => {
+        const ranking = board.data?.ranking ?? [], top = ranking[0], tied = ranking.length > 1 && ranking[0].net_return_pct === ranking[1].net_return_pct;
+        const lead = top && !tied ? crews.find((c) => c.id === top.crew_id) : null;
+        const swaps = txs.data?.transactions.length ?? 0;
+        const timer = st.key === "live" ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` : st.label;
+        const onchain = !mock && b.chain_id === 84532;
+        const cards: { k: string; v: string; note: string; link?: ReactNode }[] = [
+          { k: winner ? "Winner" : "Leading", v: (winner ?? lead)?.name ?? (tied ? "Level" : "—"), note: top?.net_return_pct != null ? `${top.net_return_pct >= 0 ? "+" : ""}${top.net_return_pct.toFixed(2)}% net return` : "Waiting for the first round",
+            link: <span className="gl-stat__src">{mock ? "Simulated balances" : "Scored from on-chain balances"}</span> },
+          { k: "Swaps confirmed", v: String(swaps), note: mock ? "Simulated, nothing on-chain" : `Through the rule hook on ${network}`,
+            link: onchain ? <a className="gl-link gl-stat__src" href={`https://sepolia.basescan.org/address/${HOOK}`} target="_blank" rel="noreferrer">View hook on BaseScan ↗</a> : undefined },
+          { k: "Risk events", v: String(risk.length), note: "Rejected, failed or halted", link: <button type="button" className="gl-link gl-stat__src" onClick={() => setTab("risk")}>See reasons →</button> },
+          { k: st.key === "live" ? "Time left" : "Status", v: timer, note: `${fmtDur(b.rules.duration_seconds)} trading window`, link: <span className="gl-stat__src">Round {b.round}</span> },
+        ];
+        return (
+          <ul className="gl-stats" aria-label="Battle at a glance">
+            {cards.map((c) => (<li key={c.k} className="gl-stat"><span className="gl-stat__k">{c.k}</span><b className="num gl-stat__v">{c.v}</b><span className="gl-stat__n">{c.note}</span>{c.link}</li>))}
+          </ul>);
+      })()}
 
       {isCreator && st.key !== "complete" && (() => {
         const next = st.key === "ready" ? { label: "Start battle", path: "start" } : st.key === "live" ? { label: "Run next round", path: "rounds" }
