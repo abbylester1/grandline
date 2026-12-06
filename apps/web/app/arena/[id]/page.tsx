@@ -121,16 +121,16 @@ export default function Arena() {
             <li key={k} className="gl-chip"><span>{k}</span> <b className="num">{v}</b></li>))}
         </ul>
         <details className="gl-rules">
-          <summary>Rules and how this battle works</summary>
+          <summary>Rules and how to play</summary>
           <ul className="gl-chips" aria-label="Battle rules">
             {([["Max trade", `${b.rules.max_trade_usdc} USDC`], ["Slippage", `≤ ${b.rules.max_slippage_bps} bps`], ["Drawdown", `≤ ${b.rules.max_drawdown_bps / 100}%`], ["Pool", short(b.pool_id, 6)]] as const).map(([k, v]) => (
               <li key={k} className="gl-chip" title={k === "Pool" ? b.pool_id : undefined}><span>{k}</span> <b className="num">{v}</b></li>))}
           </ul>
           <ol className="gl-how">
-            <li><b>Read.</b> The Navigator reads the pool price and gives a signal: buy, hold or sell.</li>
-            <li><b>Propose.</b> The Trader sizes one swap within the rules.</li>
-            <li><b>Veto.</b> The Riskmaster can only say no. Models propose, code decides.</li>
-            <li><b>Execute and verify.</b> The swap goes through the Uniswap v4 hook, then the API checks balances against the chain. A crew that disagrees with the chain is halted.</li>
+            <li><b>Build a crew.</b> Pick a name and a strategy. Your crew trades for you.</li>
+            <li><b>Join a battle.</b> Two crews take a seat and start with the same money.</li>
+            <li><b>Start it.</b> The person who created the battle starts it. Rounds then run on their own until the timer hits zero.</li>
+            <li><b>Win it.</b> When time is up, the crew with the best return wins a bounty. Every result links to its receipt.</li>
           </ol>
         </details>
       </header>
