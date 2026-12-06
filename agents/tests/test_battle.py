@@ -85,7 +85,7 @@ def test_two_crews_only_and_unique():
         battle.register_crew("crew-c", runner, lambda: {})
 
 
-def test_reconciliation_mismatch_halts_crew_and_blocks_settlement():
+def test_reconciliation_mismatch_halts_crew_and_settles_from_chain_balances():
     battle, crews, clock = build()
     battle.start()
     script_buy(crews["crew-a"])
@@ -100,9 +100,11 @@ def test_reconciliation_mismatch_halts_crew_and_blocks_settlement():
     assert len(crews["crew-a"].executor.submitted) == 1
     clock.t = battle.rules.end_time
     battle.end()
-    with pytest.raises(SettlementBlocked):
-        battle.settle()
-    assert battle.status == BattleStatus.SETTLING and battle.result is None
+    res = battle.settle()  # a halted crew no longer blocks settlement
+    assert battle.status == BattleStatus.COMPLETED
+    assert res.crews["crew-a"].halted and not res.crews["crew-b"].halted
+    chain = crews["crew-a"].executor.chain
+    assert res.crews["crew-a"].final_balances["USDC"] == chain["USDC"]  # a loss the books missed counts
 
 
 def test_gas_is_deducted_from_nav():
@@ -141,3 +143,16 @@ def test_leaderboard_and_snapshots_progress():
     board = battle.leaderboard()
     assert {r["crew_id"] for r in board} == {"crew-a", "crew-b"}
     assert board[0]["net_return_pct"] >= board[1]["net_return_pct"]
+
+
+def test_halted_crew_unexplained_chain_inflow_does_not_raise_score():
+    battle, crews, clock = build()
+    battle.start()
+    crews["crew-a"].executor.chain["USDC"] += 5 * UNIT  # tokens appear on-chain that our books never saw
+    battle.run_round()
+    assert battle.crews["crew-a"].runner.state()["halted"]
+    clock.t = battle.rules.end_time
+    battle.end()
+    res = battle.settle()
+    assert res.crews["crew-a"].halted
+    assert res.crews["crew-a"].final_nav <= res.crews["crew-a"].start_nav + 1e-9

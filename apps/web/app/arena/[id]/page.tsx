@@ -8,7 +8,8 @@ import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battl
 import { CrewEmblem, type Side } from "@/components/Brand";
 import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type EnsCrew, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/battle";
+import { arenaState, groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/battle";
+import { COPY, friendly } from "@/lib/messages";
 import { usePoll } from "@/lib/hooks";
 
 // ENS text records are untrusted: only render http(s) links (blocks javascript: and data: URLs).
@@ -48,7 +49,7 @@ export default function Arena() {
     if (busy.current) return;
     busy.current = true; setErr(null);
     try { await api(`/battles/${id}/${path}`, { method: "POST", headers: await auth.headers() }); await battle.refresh(); await board.refresh(); }
-    catch (e) { setErr(e instanceof Error ? e.message : String(e)); setAuto(false); }
+    catch (e) { setErr(friendly(e)); setAuto(false); }
     finally { busy.current = false; }
   }
   useEffect(() => {
@@ -70,6 +71,8 @@ export default function Arena() {
   const risk = feed.events.filter((e) => e.type === "trade_rejected" || e.type === "crew_halted" || e.type === "execution_failed");
   const side = (i: number): Side => (i === 0 ? "A" : "B");
   const winner = board.data?.winner ? crews.find((c) => c.id === board.data!.winner) : null;
+  const haltedNames = crews.filter((_, i) => P[i]?.halted).map((c) => c.name);
+  const st = arenaState(b, { haltedNames, winnerName: winner?.name ?? null });
   const stale = feed.lastOk && Date.now() - feed.lastOk.getTime() > 10_000;
   const network = NETWORKS[b.chain_id] ?? `chain ${b.chain_id}`;
 
@@ -84,26 +87,38 @@ export default function Arena() {
       <header className="gl-battle-head">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="headline text-5xl">Battle #{b.id}</h1>
-          <span className={phase === "BATTLE_ACTIVE" ? "stamp" : "gl-badge gl-tone-neutral"}>{phase.replace("BATTLE_", "").replace("_", " ")}</span>
+          <span className={st.tone === "live" ? "stamp" : "gl-badge gl-tone-neutral"}>{st.label}</span>
         </div>
-        {phase === "BATTLE_ACTIVE" && <span className="num gl-timer" aria-label="Time left">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>}
+        {st.key === "live" && <span className="num gl-timer" aria-label="Time left">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</span>}
         <span className={`num gl-feed ${stale || feed.error ? "is-bad" : ""}`} role="status">
-          {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `Live · ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
-        <ul className="gl-chips" aria-label="Battle rules">
-          {([["Network", network], ["Round", b.round], ["Capital", `${fmtUnits(b.starting_capital, 0)} USDC each`], ["Max trade", `${b.rules.max_trade_usdc} USDC`],
-            ["Slippage", `≤ ${b.rules.max_slippage_bps} bps`], ["Drawdown", `≤ ${b.rules.max_drawdown_bps / 100}%`], ["Pool", short(b.pool_id, 6)]] as const).map(([k, v]) => (
-            <li key={k} className="gl-chip" title={k === "Pool" ? b.pool_id : undefined}><span>{k}</span> <b className="num">{v}</b></li>))}
+          {feed.error ? "Feed disconnected, retrying" : stale ? "Feed delayed" : feed.lastOk ? `${st.key === "live" ? "Live" : "Updated"} · ${feed.lastOk.toLocaleTimeString()}` : "Connecting…"}</span>
+        <ul className="gl-chips" aria-label="Battle summary">
+          {([["Network", network], ["Round", b.round], ["Capital", `${fmtUnits(b.starting_capital, 0)} USDC each`]] as const).map(([k, v]) => (
+            <li key={k} className="gl-chip"><span>{k}</span> <b className="num">{v}</b></li>))}
         </ul>
+        <details className="gl-rules">
+          <summary>Rules and how this battle works</summary>
+          <ul className="gl-chips" aria-label="Battle rules">
+            {([["Max trade", `${b.rules.max_trade_usdc} USDC`], ["Slippage", `≤ ${b.rules.max_slippage_bps} bps`], ["Drawdown", `≤ ${b.rules.max_drawdown_bps / 100}%`], ["Pool", short(b.pool_id, 6)]] as const).map(([k, v]) => (
+              <li key={k} className="gl-chip" title={k === "Pool" ? b.pool_id : undefined}><span>{k}</span> <b className="num">{v}</b></li>))}
+          </ul>
+          <ol className="gl-how">
+            <li><b>Read.</b> The Navigator reads the pool price and gives a signal: buy, hold or sell.</li>
+            <li><b>Propose.</b> The Trader sizes one swap within the rules.</li>
+            <li><b>Veto.</b> The Riskmaster can only say no. Models propose, code decides.</li>
+            <li><b>Execute and verify.</b> The swap goes through the Uniswap v4 hook, then the API checks balances against the chain. A crew that disagrees with the chain is halted.</li>
+          </ol>
+        </details>
       </header>
 
       {isCreator && (
         <div className="gl-controls">
           <span className="uppercase tracking-wider">Creator controls</span>
-          <button className="btn btn-ghost !py-1" disabled={b.status !== "CREWS_REGISTERED"} onClick={() => act("start")}>Start</button>
-          <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} onClick={() => act("rounds")}>Run round</button>
-          <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? "Stop auto" : "Auto-run"}</button>
-          <button className="btn btn-ghost !py-1" disabled={b.status !== "ACTIVE"} onClick={() => act("end")}>End</button>
-          <button className="btn btn-primary !py-1" disabled={b.status !== "SETTLING"} onClick={() => act("settle")}>Settle</button>
+          <button className="btn btn-ghost !py-1" disabled={b.status !== "CREWS_REGISTERED"} title="Available when both crews have joined" onClick={() => act("start")}>Start</button>
+          <button className="btn btn-ghost !py-1" disabled={st.key !== "live"} title="Runs while the trading window is open" onClick={() => act("rounds")}>Run round</button>
+          <button className="btn btn-ghost !py-1" disabled={st.key !== "live"} aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? "Stop auto" : "Auto-run"}</button>
+          <button className="btn btn-ghost !py-1" disabled={st.key !== "window_over"} title="Available once the trading window has ended" onClick={() => act("end")}>End</button>
+          <button className="btn btn-primary !py-1" disabled={b.status !== "SETTLING"} title="Available after End" onClick={() => act("settle")}>Settle</button>
         </div>)}
       {err && <p className="gl-alert" role="alert">{err}</p>}
 
@@ -118,7 +133,10 @@ export default function Arena() {
           <p className="mt-3 text-center text-sm text-line">Waiting for {crews.length < 2 ? `${2 - crews.length} more crew(s)` : "the creator to start"}. Tokens: {b.rules.allowed_tokens.join(", ")} · {Math.round(b.rules.duration_seconds / 60)} min.</p>
           {crews.length < 2 && <p className="mt-2 text-center"><Link className="gl-link" href="/lobby">Join from the lobby</Link></p>}
         </section>)}
-      {phase === "BATTLE_SETTLING" && <section className="gl-intro" role="status"><p className="headline text-3xl">Trading closed</p><p className="text-sm text-line">No new proposals. Final reconciliation and valuation run when the creator settles.{risk.some((e) => e.type === "crew_halted") && " A halted crew blocks settlement until its balances reconcile."}</p></section>}
+      {(st.key === "window_over" || st.key === "settling") && (
+        <section className="gl-intro" role="status"><p className="headline text-3xl">{st.title}</p>
+          <p className="text-sm text-line">{st.detail}{!isCreator && " Only the person who created this battle can end and settle it."}</p></section>)}
+      {phase === "BATTLE_COMPLETED" && !winner && <section className="gl-intro" role="status"><p className="headline text-3xl">{st.title}</p><p className="text-sm text-line">{st.detail}</p></section>}
       {phase === "BATTLE_COMPLETED" && winner && (
         <section className="gl-intro gl-battle-reveal">
           <p className="kicker">Battle complete</p>
@@ -137,8 +155,8 @@ export default function Arena() {
                 <CrewEmblem side={side(i)} className="h-10 w-10 shrink-0" label={c.name} />
                 <span className="headline text-2xl">{c.name}</span>
                 <b key={pct ?? "none"} className="num gl-tick text-2xl">{pct == null ? "—" : `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`}</b>
-                {lead && <span className="gl-badge">Leading</span>}
-                {P[i]?.halted && <span className="gl-badge gl-halt-badge">Halted</span>}
+                {lead && !P[i]?.halted && <span className="gl-badge">Leading</span>}
+                {P[i]?.halted && <span className="gl-badge gl-halt-badge" title={COPY.halted(c.name)}>Halted</span>}
               </div>); })}
         </section>)}
 
