@@ -53,7 +53,7 @@ The arena shows each step's real status. A proposal is not an approval, an appro
 
 ## Architecture
 
-<p align="center"><img src="docs/images/architecture.svg" alt="GRANDLINE architecture: web polls API, API runs agents, agents swap on Base Sepolia; receipts and events flow back" width="820" /></p>
+<p align="center"><img src="docs/images/architecture.png" alt="GRANDLINE architecture: players use the web app and API; two AI crews propose swaps; their executors swap through the Uniswap v4 hook on Base Sepolia; Hedera and ENS sit beside the chain" width="820" /></p>
 
 | Layer | Choice |
 |---|---|
