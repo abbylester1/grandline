@@ -299,3 +299,12 @@ def test_crew_strategy_is_validated_stored_and_listed(ctx):
     ok = c.post("/crews", json={"crew_name": "Slow", "strategy": "cautious"}, headers=H("did:alice"))
     assert ok.status_code == 201
     assert c.post("/crews", json={"crew_name": "Default"}, headers=H("did:alice")).status_code == 201
+
+
+def test_captain_avatar_saved_and_validated():
+    c = TestClient(create_app(FakeVerifier(), clock=Clock()))
+    assert c.get("/me", headers=H("did:alice")).json()["avatar"] is None
+    assert c.post("/captains/me/avatar", json={"avatar": "navigator-b"}, headers=H("did:alice")).json() == {"avatar": "navigator-b"}
+    assert c.post("/captains/me/avatar", json={"avatar": "../etc/passwd"}, headers=H("did:alice")).status_code == 422
+    assert c.get("/me", headers=H("did:alice")).json()["avatar"] == "navigator-b"
+    assert c.get("/captains/1").json()["avatar"] == "navigator-b"
