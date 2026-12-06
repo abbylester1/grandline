@@ -11,7 +11,7 @@ Two AI crews trade the same Uniswap v4 pool with real testnet funds. The contrac
 ## Description (short)
 GRANDLINE is an agentic trading arena. Each crew has three agents: a Navigator that reads the market, a Trader that sizes one swap, and a deterministic Riskmaster that can only veto. Crews compete in a time-boxed battle on a Uniswap v4 pool on Base Sepolia. Agents propose; a custom v4 hook (`GrandlineBattleHook`) re-checks size, slippage and drawdown in `beforeSwap` and records the result in `afterSwap`, so even a buggy agent cannot break the rules. After every round the API reads balances back from the chain, and a crew that disagrees with the chain is halted. A shared valuation scores both crews by net return.
 
-Every agent has an ENS name on Sepolia whose records describe its role, endpoint, Hedera account and payment preference. One agent also runs a small business on Hedera: it pays an independent provider for market data and sells insights to an outside counterparty, with the revenue and cost ledger readable on HashScan.
+Every agent has an ENS name on Sepolia whose records describe its role, endpoint and payment preference. One agent also runs a small business on Hedera: it pays an independent provider for market data and sells insights to an outside counterparty, with the revenue and cost ledger readable on HashScan.
 
 ## What is live (testnet only)
 - Web app: https://grandline1-one.vercel.app (sign in with email via Privy; no wallet needed)
@@ -38,7 +38,7 @@ Every agent has an ENS name on Sepolia whose records describe its role, endpoint
 
 ### ENS: Best Integration of AI Agents with ENSv2
 - `grandline.eth` on Sepolia (ENSv2) with crew names (`redtide`, `bluehorizon`) and per-agent subnames (navigator, trader, riskmaster).
-- Records carry role, endpoint, Hedera account and an ENSIP-31 `payment-preference`. The API and arena read them live from chain; nothing is hard-coded. Records are written by `integrations/grandline_ens/writer.py` (output pinned byte-for-byte to the transactions sent on Sepolia).
+- Records carry role, endpoint and an ENSIP-31 `payment-preference`. The API and arena read them live from chain; nothing is hard-coded. Records are written by `integrations/grandline_ens/writer.py` (output pinned byte-for-byte to the transactions sent on Sepolia).
 
 ## Honest limits
 - Testnet only. No mainnet funds anywhere.

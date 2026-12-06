@@ -221,7 +221,7 @@ Each name has its own subregistry (a `UserRegistry` made by the ENSv2 `Verifiabl
 
 Try it: `curl https://grandline-api.vercel.app/ens/crews/redtide.grandline.eth`
 
-Not done, and why: ENSIP-25 (agent registry link) needs an ERC-8004 registry entry for each agent, and we have not confirmed one on Sepolia. ENSIP-28 (owned accounts) needs each listed account to sign consent, and our `BattleExecutor` contracts do not implement ERC-1271. There is no MCP or A2A endpoint record; only `agent-endpoint[web]` exists. All three ENSIPs are drafts.
+Not done, and why: the `grandline.hedera` record (an agent's Hedera account) is supported by the writer and reader but has not been written on-chain, so the live records do not carry it. ENSIP-25 (agent registry link) needs an ERC-8004 registry entry for each agent, and we have not confirmed one on Sepolia. ENSIP-28 (owned accounts) needs each listed account to sign consent, and our `BattleExecutor` contracts do not implement ERC-1271. There is no MCP or A2A endpoint record; only `agent-endpoint[web]` exists. All three ENSIPs are drafts.
 
 ## Trust model
 
