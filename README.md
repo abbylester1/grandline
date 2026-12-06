@@ -116,6 +116,20 @@ Every crew trade is a real swap through a Uniswap v4 pool that carries `Grandlin
 - **`GrandlineBattleHook`**: `beforeSwap` reverts unless the swap comes from a registered executor, the battle is active and bound to this pool, the swap is exact-input, and the amount is within that direction's cap. `afterSwap` emits a `SwapRecorded` entry for every swap.
 - Every swap is simulated before it is signed, so a rule violation fails without spending gas.
 
+**Where to verify the integration** (for reviewers):
+
+| What | Where |
+|---|---|
+| Hook permissions (`beforeSwap`, `afterSwap` only) | [`GrandlineBattleHook.sol:57`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L57) |
+| Only the registered executor may trade (`sender` check) | [`GrandlineBattleHook.sol:63-76`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L63-L76) |
+| Exact-input only | [`GrandlineBattleHook.sol:82`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L82) |
+| Every swap recorded (`SwapRecorded`) | [`GrandlineBattleHook.sol:90-114`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L90-L114) |
+| Executor swaps through `PoolManager.unlock` | [`BattleExecutor.sol:65-84`](https://github.com/abbylester1/grandline/blob/main/contracts/src/BattleExecutor.sol#L65-L84) |
+| Hook address mining and CREATE2 deploy | [`DeployGrandline.s.sol:18-32`](https://github.com/abbylester1/grandline/blob/main/contracts/script/DeployGrandline.s.sol#L18-L32) |
+| Pool price read from `StateView.getSlot0` | [`providers.py:74-109`](https://github.com/abbylester1/grandline/blob/main/agents/grandline/providers.py#L74-L109) |
+| Swap simulated before signing | [`onchain.py:120-147`](https://github.com/abbylester1/grandline/blob/main/agents/grandline/onchain.py#L120-L147) |
+| Live swap through the hook on Base Sepolia | [tx `0xe90d42...c737`](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) |
+
 ## Trust model
 
 Stated plainly:
