@@ -31,12 +31,14 @@ contract GrandlineBattleTest is Test, Deployers {
     uint256 constant MAX_SWAP = 1e18;
     uint64 constant DURATION = 1 hours;
     uint256 battleId;
+    address constant settler = address(0x5E77);
+    bytes32 constant RESULT = keccak256("result");
 
     function setUp() public {
         deployFreshManagerAndRouters();
         deployMintAndApprove2Currencies();
 
-        bm = new BattleManager(address(this));
+        bm = new BattleManager(address(this), settler);
 
         // Place the hook at an address whose low bits encode beforeSwap + afterSwap.
         address hookAddr = address(uint160(Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG) ^ (uint160(0x4444) << 144));
@@ -169,7 +171,7 @@ contract GrandlineBattleTest is Test, Deployers {
         bm.endBattle(battleId);
         vm.warp(block.timestamp + DURATION);
         bm.endBattle(battleId);
-        bm.completeBattle(battleId);
+        bm.completeBattle(battleId, bytes32(0), RESULT);
         assertEq(uint8(bm.statusOf(battleId)), uint8(BattleManager.Status.COMPLETED));
 
         vm.expectRevert();
@@ -177,13 +179,80 @@ contract GrandlineBattleTest is Test, Deployers {
         vm.expectRevert();
         bm.registerCrew(battleId, bytes32(uint256(99)), address(0x1234));
         vm.expectRevert();
-        bm.completeBattle(battleId);
+        bm.completeBattle(battleId, bytes32(0), RESULT);
     }
 
     function test_onlyAdminControlsBattle() public {
         vm.prank(stranger);
         vm.expectRevert(BattleManager.NotAdmin.selector);
         bm.startBattle(battleId);
+    }
+
+    function test_settlerCanOnlyCloseBattles() public {
+        _start();
+        vm.startPrank(settler);
+        vm.expectRevert(BattleManager.NotAdmin.selector);
+        bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: 1, maxAmount1In: 1, duration: 10}));
+        vm.expectRevert(BattleManager.NotAdmin.selector);
+        bm.registerCrew(battleId, bytes32(uint256(99)), address(0x1234));
+        vm.expectRevert(BattleManager.NotAdmin.selector);
+        bm.setSettler(settler);
+        vm.stopPrank();
+
+        vm.warp(block.timestamp + DURATION);
+        vm.startPrank(settler);
+        bm.endBattle(battleId);
+        bm.completeBattle(battleId, CREW_A, RESULT);
+        vm.stopPrank();
+        assertEq(uint8(bm.statusOf(battleId)), uint8(BattleManager.Status.COMPLETED));
+    }
+
+    function test_strangerCannotCloseBattles() public {
+        _start();
+        vm.warp(block.timestamp + DURATION);
+        vm.prank(stranger);
+        vm.expectRevert(BattleManager.NotSettler.selector);
+        bm.endBattle(battleId);
+        bm.endBattle(battleId);
+        vm.prank(stranger);
+        vm.expectRevert(BattleManager.NotSettler.selector);
+        bm.completeBattle(battleId, CREW_A, RESULT);
+    }
+
+    function test_winnerAndResultHashAreCommittedOnChain() public {
+        _start();
+        vm.warp(block.timestamp + DURATION);
+        bm.endBattle(battleId);
+        vm.expectEmit(true, true, false, true);
+        emit BattleManager.BattleCompleted(battleId, CREW_B, RESULT);
+        bm.completeBattle(battleId, CREW_B, RESULT);
+        (bytes32 winner, bytes32 hash, uint64 at) = bm.resultOf(battleId);
+        assertEq(winner, CREW_B);
+        assertEq(hash, RESULT);
+        assertEq(at, uint64(block.timestamp));
+    }
+
+    function test_resultMustNameARegisteredCrewOrATieAndCarryAHash() public {
+        _start();
+        vm.warp(block.timestamp + DURATION);
+        bm.endBattle(battleId);
+        vm.expectRevert(BattleManager.InvalidResult.selector);
+        bm.completeBattle(battleId, keccak256("someone else"), RESULT); // not in this battle
+        vm.expectRevert(BattleManager.InvalidResult.selector);
+        bm.completeBattle(battleId, CREW_A, bytes32(0)); // no result to check against
+        bm.completeBattle(battleId, bytes32(0), RESULT); // an exact tie is allowed
+        (bytes32 winner,,) = bm.resultOf(battleId);
+        assertEq(winner, bytes32(0));
+    }
+
+    function test_adminRotatesTheSettler() public {
+        bm.setSettler(address(0xBEEF));
+        assertEq(bm.settler(), address(0xBEEF));
+        _start();
+        vm.warp(block.timestamp + DURATION);
+        vm.prank(settler); // the old settler is out
+        vm.expectRevert(BattleManager.NotSettler.selector);
+        bm.endBattle(battleId);
     }
 
     function test_cannotStartWithoutTwoCrews() public {
@@ -201,7 +270,7 @@ contract GrandlineBattleTest is Test, Deployers {
 
         vm.warp(block.timestamp + DURATION);
         bm.endBattle(battleId);
-        bm.completeBattle(battleId);
+        bm.completeBattle(battleId, bytes32(0), RESULT);
         uint256 before = MockERC20(t).balanceOf(address(this));
         execA.withdraw(t, address(this));
         assertGt(MockERC20(t).balanceOf(address(this)), before);
@@ -212,7 +281,7 @@ contract GrandlineBattleTest is Test, Deployers {
         _start();
         vm.warp(block.timestamp + DURATION);
         bm.endBattle(battleId);
-        bm.completeBattle(battleId);
+        bm.completeBattle(battleId, bytes32(0), RESULT);
 
         uint256 id2 = bm.createBattle(BattleManager.Rules({poolId: poolKey.toId(), maxAmount0In: MAX_SWAP, maxAmount1In: MAX_SWAP, duration: DURATION}));
         bm.registerCrew(id2, CREW_A, address(execA));
@@ -226,7 +295,7 @@ contract GrandlineBattleTest is Test, Deployers {
 
         vm.warp(block.timestamp + DURATION);
         bm.endBattle(id2);
-        bm.completeBattle(id2);
+        bm.completeBattle(id2, bytes32(0), RESULT);
         assertEq(bm.openBattlesOf(address(execA)), 0);
         execA.withdraw(t, address(this));
         assertEq(MockERC20(t).balanceOf(address(execA)), 0);

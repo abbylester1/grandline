@@ -23,7 +23,7 @@ contract DeployGrandline is Script {
         uint160 flags = uint160(Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG);
 
         vm.startBroadcast();
-        BattleManager bm = new BattleManager(msg.sender);
+        BattleManager bm = new BattleManager(msg.sender, vm.envOr("SETTLER", msg.sender));
 
         bytes memory args = abi.encode(IPoolManager(pm), bm);
         (address expected, bytes32 salt) = HookMiner.find(CREATE2_DEPLOYER, flags, type(GrandlineBattleHook).creationCode, args);
