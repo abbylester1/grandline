@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from grandline.graph import UNIT
 from grandline.mocks import MockLLM, pct
-from grandline_ens.reader import FakeEns
+from grandline_ens.reader import FakeEns, RpcEnsReader
 
 from .auth import AuthError, Identity
 from .engine import MockEngineFactory, engine_factory_from_env
@@ -69,9 +69,12 @@ class DemoFactory(MockEngineFactory):
 def create_dev_app():
     if os.environ.get("GRANDLINE_DEV_AUTH") != "1":
         raise RuntimeError("Dev mode disabled. Set GRANDLINE_DEV_AUTH=1 (local demo only; auth is bypassed).")
-    ens = FakeEns()
-    for name in ("alice", "bob"):
-        ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
+    if os.environ.get("ENS_RPC_URL"):  # live ENSv2 reads (Sepolia): agent identities come from on-chain records
+        ens = RpcEnsReader(os.environ["ENS_RPC_URL"])
+    else:
+        ens = FakeEns()
+        for name in ("alice", "bob"):
+            ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
     env = engine_factory_from_env()  # demo auth, but real market/executor when GRANDLINE_MARKET/EXECUTION are set
     factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor)
     return create_app(DevVerifier(), store_from_env(), factory, ens,

@@ -5,13 +5,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NavChart } from "@/components/NavChart";
 import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battle";
 import { CrewEmblem, type Side } from "@/components/Brand";
-import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
+import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type EnsCrew, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/battle";
 import { usePoll } from "@/lib/hooks";
 
-type Tab = "timeline" | "transactions" | "risk" | "economy";
-const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"]];
+// ENS text records are untrusted: only render http(s) links (blocks javascript: and data: URLs).
+const httpUrl = (u?: string) => { try { const p = new URL(u ?? ""); return p.protocol === "https:" || p.protocol === "http:" ? p.href : null; } catch { return null; } };
+
+type Tab = "timeline" | "transactions" | "risk" | "economy" | "ens";
+const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"], ["ens", "ENS identity"]];
 const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
 
 export default function Arena() {
@@ -26,6 +29,8 @@ export default function Arena() {
   const key = crews.map((c) => c.id).join(",");
   const portfolios = usePoll(async () => (live ? Promise.all(crews.map((c) => api<Portfolio>(`/crews/${c.id}/portfolio`).catch(() => null))) : []), 3000, [key, live]);
   const econ = usePoll(async () => Promise.all(crews.map((c) => api<Economy>(`/crews/${c.id}/economy`).catch(() => null))), 15000, [key]);
+  const ensNames = crews.map((c) => `${c.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.grandline.eth`);
+  const ens = usePoll(async () => Promise.all(ensNames.map((n) => api<EnsCrew>(`/ens/crews/${n}`).catch(() => null))), 60000, [key]);
   const txs = usePoll(() => api<TxList>(`/battles/${id}/transactions`), 4000, [id]);
   const feed = useEventFeed(id);
   const actions = useMemo(() => groupActions(feed.events, txs.data?.transactions ?? []), [feed.events, txs.data]);
@@ -179,6 +184,19 @@ export default function Arena() {
                   {ec.entries.slice(-5).reverse().map((e, j) => (<div key={j} className="num text-xs text-line">{e.agent} {e.direction === "REVENUE" ? "+" : "-"}{hbar(e.amount_tinybar)} · {e.purpose}
                     {e.hashscan_url && <> · <a className="gl-link" href={e.hashscan_url} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
                 </>) : <div className="text-sm text-line">No agent payments yet.</div>}
+              </div>); })}</div>)}
+          {tab === "ens" && (
+            <div className="grid gap-4 p-3 md:grid-cols-2">{crews.map((c, i) => { const e = ens.data?.[i]; return (
+              <div key={c.id} aria-label={`${c.name} ENS identity`}>
+                <div className="text-xs uppercase tracking-wider text-line">{c.name} · {ensNames[i]} · live from Sepolia ENS records</div>
+                {e ? (<>
+                  <div className="num text-xs text-line">captain {e.captain ? short(e.captain) : "unset"}</div>
+                  {Object.values(e.agents).map((a) => (<div key={a.name} className="mt-2">
+                    <div className="num">{a.name}</div>
+                    <div className="text-sm text-line">{a.context}</div>
+                    {httpUrl(a.endpoints.web) && <a className="gl-link num text-xs" href={httpUrl(a.endpoints.web)!} target="_blank" rel="noreferrer">agent-endpoint[web]</a>}
+                  </div>))}
+                </>) : <div className="text-sm text-line">No ENS identity registered for this crew.</div>}
               </div>); })}</div>)}
         </div>
       </div>
