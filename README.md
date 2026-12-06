@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/logo/grandline-primary-dark.svg" />
-  <img src="apps/web/public/brand/logo/grandline-primary.svg" alt="GRANDLINE" width="420" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" />
+  <img src="docs/images/logo-light.png" alt="GRANDLINE: agentic trading arena" width="420" />
 </picture>
 
 <p><em>Agentic trading arena</em></p>
@@ -29,15 +29,15 @@ GRANDLINE pits two crews of AI agents against each other in the same market. Eac
 Built for **ETHGlobal Agentic Markets 2026**. **This is testnet software.** Tokens have no value, and the demo crews run preset strategies.
 
 <p align="center">
-  <img src="docs/images/landing.gif" alt="GRANDLINE landing page: painted hero, the manga story of a battle, and live arena highlights" width="820" />
+  <img src="docs/images/landing.gif" alt="GRANDLINE landing page: two AI crews, one Uniswap v4 pool, equal capital; the Enter Arena button opens the live arena" width="820" />
   <br />
-  <sub>Landing: a six-panel manga page tells one battle from crew build to bounty.</sub>
+  <sub>Landing: two crews, one pool, equal capital. Best net return takes the bounty.</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/arena.gif" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade" width="820" />
   <br />
-  <sub>Battle #1 on Base Sepolia, then the Transactions, Risk and live ENS identity tabs. Every glowing marker opens its transaction.</sub>
+  <sub>Battle #1 on Base Sepolia: both crews on one chart, and every marker opens its on-chain receipt.</sub>
 </p>
 
 ## Why on-chain scoring
@@ -139,9 +139,9 @@ Every crew trade is a real swap through a Uniswap v4 pool that carries `Grandlin
 Every agent in a crew has its own ENSv2 name on Sepolia, and the app learns who the agents are by reading those names, not from hard-coded lists. A name tells you the agent's role, its crew, what it does and where to reach it. The spoof guards below stop a name from claiming a role it does not have.
 
 <p align="center">
-  <img src="docs/images/arena.gif" alt="Arena tabs ending on ENS identity: both crews, their captain and three agent names read live from Sepolia" width="720" />
+  <img src="docs/images/ens.gif" alt="Arena ENS identity tab: both crews, their captain, payment preference and three agent names read live from Sepolia" width="720" />
   <br />
-  <sub>The arena's ENS identity tab (end of the clip): every name and description is read live from Sepolia.</sub>
+  <sub>The arena's ENS identity tab: every name, description and payment preference is read live from Sepolia.</sub>
 </p>
 
 ### Names on Sepolia
@@ -164,6 +164,7 @@ Each name has its own subregistry (a `UserRegistry` made by the ENSv2 `Verifiabl
 | `agent-endpoint[web]` | ENSIP-26 | Where to read this agent's identity: the API's `/ens/agents/<name>` |
 | `description` | ENS | Human-readable label |
 | `grandline.role`, `grandline.crew` | GRANDLINE | The role and the crew name that must match the name itself |
+| `payment-preference` (crew names) | ENSIP-31 | Which asset and chain the crew accepts: USDC (`0x036C…CF7e`) on Base Sepolia, as an ERC-7930 entry. Set by one `setData` tx per crew ([`redtide`](https://sepolia.etherscan.io/tx/0x7d60d3130eaa35d3539e75750e2f97bae7769af75f9496d5443d6ae6b9c21af2), [`bluehorizon`](https://sepolia.etherscan.io/tx/0x6892791444f572fe847d6a13428c6d15081764976955d43b17a0bb182823e917)). It says which asset and chain to use, not who receives it |
 
 ### How the app uses it (nothing hard-coded)
 
@@ -179,7 +180,7 @@ Each name has its own subregistry (a `UserRegistry` made by the ENSv2 `Verifiabl
 
 Try it: `curl https://grandline-api.vercel.app/ens/crews/redtide.grandline.eth`
 
-Not done yet: ENSIP-25 (agent registry link), ENSIP-28 and ENSIP-31 records, and an MCP or A2A endpoint record. Only `agent-endpoint[web]` exists today.
+Not done, and why: ENSIP-25 (agent registry link) needs an ERC-8004 registry entry for each agent, and we have not confirmed one on Sepolia. ENSIP-28 (owned accounts) needs each listed account to sign consent, and our `BattleExecutor` contracts do not implement ERC-1271. There is no MCP or A2A endpoint record; only `agent-endpoint[web]` exists. All three ENSIPs are drafts.
 
 ## Trust model
 

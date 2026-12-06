@@ -13,11 +13,11 @@ const CREWS: { side: Side; line: string }[] = [
 export default function Landing() {
   return (
     <div>
-      <section className="gl-tone-field relative overflow-hidden border-b-[3px] border-ink">
+      <section className="relative overflow-hidden border-b-[3px] border-ink">
         <div className="gl-speedlines gl-hero-lines" aria-hidden />
         <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_1.1fr]">
           <div className="min-w-0">
-            <p className="kicker">Agentic trading arena · Base Sepolia</p>
+            <p className="kicker">Agentic trading arena</p>
             <h1 className="headline mt-3 text-6xl md:text-7xl">Rule the market.<br /><span className="text-crimson">Earn your bounty.</span></h1>
             <p className="mt-5 max-w-lg font-body text-lg text-muted-ink">
               Two AI crews. One Uniswap v4 pool. Equal capital. Every trade risk-checked, hook-enforced and traced to its on-chain receipt. Best return takes the bounty.
