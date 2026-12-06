@@ -23,3 +23,7 @@ contracts/cache/
 
 # Brand kit reference boards: 16 MB, include unapproved look-alike characters (docs/ART_BIBLE.md). Keep local.
 assets/brand-kit/generated-art/
+
+# local Hedera demo ledgers
+hedera_demo_state.json
+rehearsal.json

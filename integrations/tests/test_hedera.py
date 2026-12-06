@@ -181,3 +181,33 @@ def test_demo_state_round_trips_so_replay_protection_survives_separate_commands(
     save(tmp_path / "s.json", ledger)
     again = load(tmp_path / "s.json")
     assert again.cost == 100_000 and again.has(ledger.entries[0].tx_id)
+
+
+def test_sdk_client_loads_a_raw_key_with_the_declared_type_not_the_ed25519_default():
+    from hiero_sdk_python import PrivateKey
+    from grandline_hedera.sdk_client import SdkHedera
+    raw = PrivateKey.generate_ecdsa().to_string_raw()
+    ecdsa = SdkHedera({}, key_type="ecdsa")._load_key(raw)
+    assert ecdsa.public_key().to_string() == PrivateKey.from_string_ecdsa(raw).public_key().to_string()
+    assert ecdsa.public_key().to_string() != SdkHedera({})._load_key(raw).public_key().to_string()  # auto guesses Ed25519
+    with pytest.raises(ValueError):
+        SdkHedera({}, key_type="rsa")
+
+
+def test_demo_refuses_an_unknown_payment_with_one_clean_line_and_saves_nothing(tmp_path, monkeypatch):
+    from grandline_hedera import demo
+    monkeypatch.setenv("HEDERA_AGENT_ID", AGENT)
+    monkeypatch.setenv("HEDERA_PROVIDER_ID", PROVIDER)
+    monkeypatch.setattr(demo, "HttpMirrorNode", lambda **kw: FakeHedera({}))
+    state = tmp_path / "s.json"
+    with pytest.raises(SystemExit) as e:
+        demo.main(["--state", str(state), "fulfil", "req-1", "0.0.1-1-1"])
+    assert "refused: payment not found" in str(e.value) and not state.exists()
+
+
+def test_sdk_client_reads_der_keys_whatever_key_type_is_declared():
+    from hiero_sdk_python import PrivateKey
+    from grandline_hedera.sdk_client import SdkHedera
+    k = PrivateKey.generate_ecdsa()
+    for kt in ("auto", "ecdsa", "ed25519"):
+        assert SdkHedera({}, key_type=kt)._load_key(k.to_string_der()).public_key().to_string() == k.public_key().to_string()

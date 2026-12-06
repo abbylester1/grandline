@@ -1,6 +1,7 @@
 """Two real testnet payments that prove the agent earns and spends. Keys come from env vars, never arguments.
 
   HEDERA_AGENT_ID / HEDERA_AGENT_KEY   the agent's own account (pays for inputs, receives revenue)
+  HEDERA_KEY_TYPE                      ecdsa or ed25519, as the portal shows it (needed for raw 32-byte keys)
   HEDERA_PROVIDER_ID                   an independent provider the agent buys an input from
   HEDERA_TEAM_IDS                      comma list of accounts that never count as external revenue (agent, provider, yours)
 
@@ -19,8 +20,8 @@ from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .economy import AgentEconomy, InsightSeller, SpendPolicy
-from .ledger import Ledger, LedgerEntry
+from .economy import AgentEconomy, InsightSeller, PolicyViolation, SpendPolicy, VerificationFailed
+from .ledger import Ledger, LedgerEntry, LedgerError
 from .mirror import HttpMirrorNode
 from .sdk_client import SdkHedera
 
@@ -57,8 +58,17 @@ def main(argv: list[str] | None = None) -> None:
     team = {agent, provider, *filter(None, os.environ.get("HEDERA_TEAM_IDS", "").split(","))}
     mirror, ledger = HttpMirrorNode(attempts=10, delay=2.0), load(a.state)
     now = lambda: datetime.now(timezone.utc)  # noqa: E731
+    try:
+        run(a, agent, provider, team, mirror, ledger, now)
+    except (PolicyViolation, VerificationFailed, LedgerError, RuntimeError) as e:
+        raise SystemExit(f"refused: {e}")  # fail closed with one readable line, nothing booked or saved
+    print("ledger:", ledger.summary())
+    save(a.state, ledger)
+
+
+def run(a, agent, provider, team, mirror, ledger, now) -> None:
     if a.cmd == "buy":
-        eco = AgentEconomy("navigator", agent, SdkHedera({agent: _env("HEDERA_AGENT_KEY")}), mirror, ledger,
+        eco = AgentEconomy("navigator", agent, SdkHedera({agent: _env("HEDERA_AGENT_KEY")}, key_type=os.environ.get("HEDERA_KEY_TYPE", "auto")), mirror, ledger,
                            SpendPolicy(frozenset({provider}), INPUT_COST, INPUT_COST * 10), now)
         print("COST booked:", eco.purchase_input(provider, "market-data", INPUT_COST, "price history for the navigator").hashscan_url)
     else:
@@ -75,8 +85,6 @@ def main(argv: list[str] | None = None) -> None:
                 raise SystemExit("give the payer's transaction id")
             print("insight:", seller.fulfil(a.args[0], a.args[1]))
             print("REVENUE booked:", ledger.entries[-1].hashscan_url)
-    print("ledger:", ledger.summary())
-    save(a.state, ledger)
 
 
 if __name__ == "__main__":

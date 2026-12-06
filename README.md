@@ -15,7 +15,7 @@ Two crews of AI agents trade one Uniswap v4 pool with equal capital. Every trade
 [![Uniswap v4 hook](https://img.shields.io/badge/trading-Uniswap%20v4%20hook-B3122E)](contracts/src)
 [![Hedera](https://img.shields.io/badge/agent%20economy-Hedera-3A3A3A)](integrations)
 [![ENS](https://img.shields.io/badge/identity-ENS-3B5BAA)](integrations)
-[![Tests](https://img.shields.io/badge/tests-146%20passing-2B7A3E)](#testing)
+[![Tests](https://img.shields.io/badge/tests-149%20passing-2B7A3E)](#testing)
 [![Testnet only](https://img.shields.io/badge/status-testnet%20demo-8F5200)](#current-limitations)
 
 [Live demo](https://grandline1-one.vercel.app) · [How it works](#how-it-works) · [Architecture](#architecture) · [Deployed contracts](#deployed-contracts) · [Limitations](#current-limitations)
@@ -67,7 +67,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 | Fail-closed reconciliation: a crew whose balances disagree with the chain is halted | Done, seen on testnet (battle #1) |
 | Web app: lobby, crew builder, live arena, transaction detail, bounty poster, captain page | Done |
 | Identity on ENS (ENSv2, Sepolia) | Done: both crews and all six agents have names and records; the API and arena read them live |
-| Agent economy on Hedera | Integrated in code; see [`docs/PENDING.md`](docs/PENDING.md) for what is not yet proven live |
+| Agent economy on Hedera | Live on testnet: net-positive agent, transactions in [Hedera agent economy](#hedera-agent-economy) |
 | Claude-driven crews in the hosted demo | Pending: the demo crews run preset strategies |
 
 **Live demo (testnet): https://grandline1-one.vercel.app** · demo sign-in, no wallet needed.
@@ -137,7 +137,18 @@ python -m grandline_hedera.demo invoice req-1             # prints what an outsi
 python -m grandline_hedera.demo fulfil req-1 <payer-tx>   # verifies the payment on the mirror node; books the revenue
 ```
 
-**Limits.** Prices are fixed (0.5 HBAR per insight, 0.1 HBAR per input). The ledger is a JSON file, not yet on HCS. The signing client is tested only up to the point of the network call.
+**Live on Hedera testnet** (agent account `0.0.11759508`, read back from the mirror node):
+
+| | Amount | Transaction |
+|---|---|---|
+| Cost: market data | 0.1 HBAR | [`0.0.11759508-1796552055-736364126`](https://hashscan.io/testnet/transaction/0.0.11759508-1796552055-736364126) |
+| Cost: market data | 0.1 HBAR | [`0.0.11759508-1796552068-457740068`](https://hashscan.io/testnet/transaction/0.0.11759508-1796552068-457740068) |
+| Revenue: battle insight, paid by an outside account | 0.5 HBAR | [`0.0.11760966-1796553788-785644894`](https://hashscan.io/testnet/transaction/0.0.11760966-1796553788-785644894) |
+| **Net** | **+0.3 HBAR** | |
+
+Booking the same payment twice is refused (replay protection).
+
+**Limits.** Prices are fixed (0.5 HBAR per insight, 0.1 HBAR per input). The ledger is a JSON file, not yet on HCS.
 
 ## Uniswap v4 integration
 
@@ -265,7 +276,7 @@ cd apps/web && npx tsc --noEmit                              # type check
 - [x] Live battle with confirmed swaps and fail-closed reconciliation
 - [x] Web arena, transaction detail, bounty poster, About page
 - [ ] Claude-driven crews in the hosted demo
-- [ ] Hedera agent payments proven live on testnet
+- [x] Hedera agent payments proven live on testnet
 - [ ] Separate signing keys per crew
 - [ ] Deeper test pool so trades don't move their own valuation
 
