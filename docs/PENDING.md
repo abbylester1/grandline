@@ -38,7 +38,7 @@ Last updated 2026-12-06. Tick an item when it is resolved; I will update the sta
 - Art uses the brand kit SVGs and Google OFL fonts (Bebas Neue, Noto Serif, Inter, IBM Plex Mono) via next/font. PNG boards in `assets/brand-kit/generated-art` are references only, not production assets.
 - Rounds advance only when someone reads the battle (no scheduler, so it works on Vercel Hobby). Rounds missed while nobody is watching are not replayed after the window closes.
 - Deployed 2026-12-05 from this machine with the Vercel CLI (no GitHub link, so pushes do not redeploy): web https://grandline1-one.vercel.app, API https://grandline-api.vercel.app (public demo auth, Upstash Redis `grandline-redis`, 60s function limit). Battle 1 has run live on it (confirmed swaps; one crew halted by fail-closed reconciliation). API last redeployed 2026-12-06 (momentum text cap).
-- Real HBAR transfers need `hedera-agent-kit` (Python) wired as a `HederaClient`; not written because it cannot be tested without an account.
+- Real HBAR transfers: `SdkHedera` (Hiero Python SDK, `integrations/grandline_hedera/sdk_client.py`) and `python -m grandline_hedera.demo` are written; the network call itself is untested until funded accounts exist (B3).
 
 - Live providers (`agents/grandline/providers.py`): `ClaudeLLM` and `PoolPriceMarket` are built and tested with a fake Anthropic client and a fake RPC, never against the live API or a live pool. Enable with `GRANDLINE_LLM=claude` / `GRANDLINE_MARKET=pool` (see `.env.example`). Quotes are still simulated from the pool price (no Quoter call) and execution is still mocked, so the arena keeps the MOCK EXECUTION banner. One request can run up to 5 catch-up rounds x 2 crews x 3 Claude calls; watch Vercel function duration.
 - On-chain executor (`agents/grandline/onchain.py`): signs `BattleExecutor.swap` as the operator, simulates first (rule violations fail with no gas spent), scales 6/18 decimals, reads balances from chain for reconciliation. Tested end to end on a local anvil chain with a full Uniswap v4 stack (`contracts/script/LocalStack.s.sol`, `agents/tests/test_onchain.py`); Run on Base Sepolia by the live API (first app-driven swap tx 0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737). Crew-to-executor and API-to-on-chain battle ids are set by env JSON (no admin UI). One operator key signs for all crews; a send that loses its nonce to a parallel instance is re-signed with a fresh nonce (up to 4 tries). Starting a battle is refused (409) unless every executor holds exactly the battle's starting capital.
@@ -63,7 +63,7 @@ Uniswap and ENS qualification text was cut off on the page read; re-check the pr
 - [ ] Agent with its own Hedera account that earns (at least one payment for work) and spends (pays for at least one input). Needs A5, B3, Hedera client.
 - [ ] Revenue and cost ledger for the demo period, viewable on HashScan. Ledger code exists (tested with fakes only).
 - [ ] Revenue from counterparties other than the builder; own wallets do not count (A5).
-- [ ] Public repo with README covering setup, architecture and the economic model. README has setup and architecture; economic model section missing.
+- [ ] Public repo with README covering setup, architecture and the economic model. README now has an economic model section (Hedera agent economy); update it with real HashScan links once txs exist.
 - [ ] Demo video, 5 minutes or less.
 - Extra: mainnet revenue, other teams' agents as payers, ledger on HCS, ERC-8004 or HCS-14 identity.
 
