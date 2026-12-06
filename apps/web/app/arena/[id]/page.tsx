@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavChart } from "@/components/NavChart";
 import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battle";
+import { Overview } from "@/components/battle/Overview";
+import { DetailsDrawer } from "@/components/battle/DetailsDrawer";
 import { CrewEmblem, sideOf, type Side } from "@/components/Brand";
 import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type EnsCrew, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -41,9 +43,14 @@ export default function Arena() {
   const feed = useEventFeed(id);
   const mock = b?.mode === "mock";
   // Mock battles must not claim on-chain checks: reword the one event whose text says so.
-  const events = useMemo(() => (mock ? feed.events.map((e) => (e.summary === "Balances match the executor on-chain" ? { ...e, summary: "Simulated balances match the simulated executor" } : e)) : feed.events), [feed.events, mock]);
+  // Recorded battles from a thin pool hold absurd momentum figures (+9756…%); show them as "a huge move".
+  const events = useMemo(() => feed.events.map((e) => {
+    const summary = e.summary.replace(/[+-]?\d{6,}(\.\d+)?%/g, "a huge move");
+    return mock && summary === "Balances match the executor on-chain" ? { ...e, summary: "Simulated balances match the simulated executor" } : summary !== e.summary ? { ...e, summary } : e;
+  }), [feed.events, mock]);
   const actions = useMemo(() => groupActions(events, txs.data?.transactions ?? []), [events, txs.data]);
   const [tab, setTab] = useState<Tab>("timeline");
+  const [drawer, setDrawer] = useState(false);
   const [open, setOpen] = useState<ActionView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
@@ -222,6 +229,9 @@ export default function Arena() {
             fresh={!!latestFor(crews[1].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
         </div>)}
 
+      {live && crews.length > 0 && <Overview events={events} crews={crews} sides={crews.map((_, i) => side(i))} txs={txs.data} econ={econ.data ?? []} ens={ens.data ?? []} ensNames={ensNames}
+        onOpen={(p) => { setTab(p); setDrawer(true); }} />}
+      <DetailsDrawer open={drawer} onClose={() => setDrawer(false)}>
       <div className="gl-tabs-wrap">
         <div role="tablist" aria-label="Battle activity" className="gl-tabs" onKeyDown={(e) => {
           // WAI-ARIA tabs: arrows move and select, Home/End jump; only the selected tab is in the Tab order.
@@ -271,6 +281,7 @@ export default function Arena() {
               </div>); })}</div></>)}
         </div>
       </div>
+      </DetailsDrawer>
       {openLive && <ActionDetail action={openLive} txs={txs.data} crewName={crews.find((c) => c.id === openLive.crewId)?.name ?? ""}
         side={side(Math.max(0, crews.findIndex((c) => c.id === openLive.crewId)))} onClose={() => setOpen(null)} />}
     </div></div>
