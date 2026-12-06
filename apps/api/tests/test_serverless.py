@@ -194,3 +194,19 @@ def test_demo_factory_gives_each_crew_its_chosen_preset_and_falls_back_by_seat()
     eng = f.build(rules, ["A", "B"], {"USDC": 10_000 * UNIT, "WETH": 0}, Clock())
     assert eng.crews["A"].runner.deps.llm.preset.key == "cautious"
     assert eng.crews["B"].runner.deps.llm.preset.key == "contrarian"  # no choice: seat 2 default
+
+
+def test_privy_login_can_keep_preset_engine(monkeypatch):
+    import importlib
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    pem = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+    for k, v in {"PRIVY_APP_ID": "app-x", "PRIVY_VERIFICATION_KEY": pem, "GRANDLINE_PRESETS": "1"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("GRANDLINE_DEV_AUTH", raising=False)
+    monkeypatch.delenv("ENS_RPC_URL", raising=False)
+    from grandline_api import server
+    app = importlib.reload(server).app
+    assert type(app.state.verifier).__name__ == "PrivyVerifier"  # real login, no dev tokens
+    assert type(app.state.factory).__name__ == "DemoFactory"  # presets kept, no LLM key needed

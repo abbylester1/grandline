@@ -44,19 +44,25 @@ class DemoFactory(MockEngineFactory):
         return eng
 
 
-def create_dev_app():
-    if os.environ.get("GRANDLINE_DEV_AUTH") != "1":
-        raise RuntimeError("Dev mode disabled. Set GRANDLINE_DEV_AUTH=1 (local demo only; auth is bypassed).")
+def demo_parts():
+    """Live ENS reader (or fake), store and preset-strategy engine factory. Shared by demo auth and Privy + presets."""
     if os.environ.get("ENS_RPC_URL"):  # live ENSv2 reads (Sepolia): agent identities come from on-chain records
         ens = RpcEnsReader(os.environ["ENS_RPC_URL"])
     else:
         ens = FakeEns()
         for name in ("alice", "bob"):
             ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
-    env = engine_factory_from_env()  # demo auth, but real market/executor when GRANDLINE_MARKET/EXECUTION are set
+    env = engine_factory_from_env()  # real market/executor when GRANDLINE_MARKET/EXECUTION are set
     store = store_from_env()
     strategy_of = lambda cid: ((store.get(f"crew:{cid}") or {}).get("agent_configuration") or {}).get("preset")  # noqa: E731
     factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor, strategy_of=strategy_of)
+    return ens, store, factory
+
+
+def create_dev_app():
+    if os.environ.get("GRANDLINE_DEV_AUTH") != "1":
+        raise RuntimeError("Dev mode disabled. Set GRANDLINE_DEV_AUTH=1 (local demo only; auth is bypassed).")
+    ens, store, factory = demo_parts()
     return create_app(DevVerifier(), store, factory, ens,
                       cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
                       round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
