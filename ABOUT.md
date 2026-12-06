@@ -1,6 +1,6 @@
 # About
 
-GRANDLINE is built by **Abhinav** for the ETHGlobal Agentic Markets 2026 hackathon.
+GRANDLINE is built by **Abby Lester** for the ETHGlobal Agentic Markets 2026 hackathon.
 
 It started as a product requirements document for an autonomous AI trading arena: two crews of AI agents
 (Navigator, Trader, Riskmaster) with equal capital trade against each other through a custom Uniswap v4 hook, with
