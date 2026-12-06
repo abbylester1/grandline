@@ -10,19 +10,28 @@ const COLORS = ["#E0605A", "#7FA9D6"];
 export function NavChart({ series, labels, crewIds = [], actions = [], onInspect }: {
   series: Portfolio[]; labels: string[]; crewIds?: string[]; actions?: ActionView[]; onInspect?: (a: ActionView) => void;
 }) {
-  const W = 640, H = 260, P = { l: 64, r: 12, t: 12, b: 24 };
+  const W = 640, H = 320, P = { l: 70, r: 92, t: 16, b: 44 };
   // The y-axis always includes 0% so a crew sitting at break-even is visible against the baseline.
   const pts = series.map((s) => s.snapshots.map((p) => ({ x: p.round, y: p.net_return_pct })));
   const all = pts.flat();
   if (all.length < 2) return <div className="flex h-[260px] items-center justify-center text-sm text-slate">Chart starts after the first round.</div>;
   const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
   const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1);
-  const y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 0), pad = Math.max((y1 - y0) * 0.1, 0.05);
+  const y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 0), pad = Math.max((y1 - y0) * 0.12, 0.05);
+  const lo = y0 - pad, hi = y1 + pad;
   const sx = (x: number) => P.l + ((x - x0) / (x1 - x0)) * (W - P.l - P.r);
-  const sy = (y: number) => P.t + (1 - (y - (y0 - pad)) / (y1 - y0 + 2 * pad)) * (H - P.t - P.b);
-  // Drop a tick that would sit on top of 0% (labels overlapped when a crew dipped slightly below break-even).
-  const minGap = (y1 - y0) * 0.12;
-  const ticks = [0, y0, y1].filter((v, i, a) => a.indexOf(v) === i && (v === 0 || Math.abs(v) > minGap));
+  const sy = (y: number) => P.t + (1 - (y - lo) / (hi - lo)) * (H - P.t - P.b);
+  // Round-number gridlines (about 4), always with 0%.
+  const raw = (hi - lo) / 5, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= raw)!;
+  const ticks: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(Math.abs(v) < step / 1e6 ? 0 : +v.toFixed(6));
+  if (!ticks.includes(0)) ticks.push(0);
+  const decimals = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+  const xticks = Array.from(new Set(Array.from({ length: Math.min(6, x1 - x0 + 1) }, (_, k) => Math.round(x0 + (k * (x1 - x0)) / (Math.min(6, x1 - x0 + 1) - 1 || 1)))));
+  const fmt = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(decimals)}%`;
+  // End-of-line labels, nudged apart so two crews at the same value never overlap.
+  const ends = pts.map((p, i) => ({ i, y: sy(p[p.length - 1]?.y ?? 0), v: p[p.length - 1]?.y ?? 0 }));
+  if (ends.length > 1 && Math.abs(ends[0].y - ends[1].y) < 22) { const lowerFirst = ends[0].y >= ends[1].y; ends[lowerFirst ? 0 : 1].y += 11; ends[lowerFirst ? 1 : 0].y -= 11; }
   // One glowing marker per on-chain action, pinned to that crew's snapshot for the same round.
   const marks = actions.flatMap((a) => {
     const i = crewIds.indexOf(a.crewId), snap = series[i]?.snapshots.find((p) => p.round === a.round);
@@ -33,23 +42,39 @@ export function NavChart({ series, labels, crewIds = [], actions = [], onInspect
     <div>
       <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Net return by round">
+        <defs>
+          {COLORS.map((c, i) => (<linearGradient key={i} id={`navfill${i}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={c} stopOpacity="0.4" /><stop offset="1" stopColor={c} stopOpacity="0" /></linearGradient>))}
+        </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={P.l} x2={W - P.r} y1={sy(t)} y2={sy(t)} stroke={t === 0 ? "#CFC4B2" : "#5E646B88"} strokeDasharray={t === 0 ? "" : "3 4"} />
-            <text x={P.l - 6} y={sy(t) + 4} textAnchor="end" fontSize="15" className="num" fill="#CFC4B2">{t.toFixed(2)}%</text>
+            <line x1={P.l} x2={W - P.r} y1={sy(t)} y2={sy(t)} stroke={t === 0 ? "#CFC4B2" : "#5E646B88"} strokeWidth={t === 0 ? 1.5 : 1} strokeDasharray={t === 0 ? "" : "3 4"} />
+            <text x={P.l - 8} y={sy(t) + 5} textAnchor="end" fontSize="15" className="num" fill={t === 0 ? "#F4ECD8" : "#CFC4B2"}>{t === 0 ? "0%" : fmt(t)}</text>
           </g>
         ))}
-        {pts.map((p, i) => (
-          <polyline key={i} fill="none" stroke={COLORS[i % 2]} strokeWidth="2.5" points={p.map((q) => `${sx(q.x)},${sy(q.y)}`).join(" ")} />
+        {xticks.map((x) => (
+          <g key={x}><line x1={sx(x)} x2={sx(x)} y1={H - P.b} y2={H - P.b + 5} stroke="#CFC4B2" /><text x={sx(x)} y={H - P.b + 22} textAnchor="middle" fontSize="14" className="num" fill="#CFC4B2">{x}</text></g>
         ))}
-        <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="14" fill="#CFC4B2">round</text>
+        {pts.map((p, i) => p.length > 1 && (
+          <path key={`a${i}`} d={`M${sx(p[0].x)},${sy(0)} ${p.map((q) => `L${sx(q.x)},${sy(q.y)}`).join(" ")} L${sx(p[p.length - 1].x)},${sy(0)} Z`} fill={`url(#navfill${i % 2})`} />
+        ))}
+        {pts.map((p, i) => (
+          <polyline key={i} fill="none" stroke={COLORS[i % 2]} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={p.map((q) => `${sx(q.x)},${sy(q.y)}`).join(" ")} />
+        ))}
+        {ends.map((e) => (
+          <g key={`e${e.i}`}>
+            <circle cx={sx(pts[e.i][pts[e.i].length - 1]?.x ?? x1)} cy={sy(e.v)} r="4.5" fill={COLORS[e.i % 2]} stroke="#1A1611" strokeWidth="1.5" />
+            <rect x={W - P.r + 8} y={e.y - 12} width={P.r - 10} height="24" rx="3" fill={COLORS[e.i % 2]} />
+            <text x={W - P.r + 8 + (P.r - 10) / 2} y={e.y + 5} textAnchor="middle" fontSize="14" fontWeight="700" className="num" fill="#15110D">{`${e.v > 0 ? "+" : ""}${e.v.toFixed(2)}%`}</text>
+          </g>
+        ))}
+        <text x={W - P.r} y={H - 2} textAnchor="end" fontSize="12" fill="#CFC4B2" letterSpacing="1">ROUND</text>
       </svg>
       {marks.map(({ a, i, x, y }) => (
         <button key={a.actionId} type="button" className={`gl-marker gl-marker--${STAGE[a.stage].tone} gl-marker--${i ? "b" : "a"}`}
           style={{ left: `${x}%`, top: `${y}%` }} onClick={() => onInspect?.(a)}
           aria-label={`${labels[i]}, round ${a.round}: ${STAGE[a.stage].label}. Open transaction`} />))}
       </div>
-      <div className="flex gap-4 text-xs">
+      <div className="mt-1 flex gap-5 text-sm">
         {labels.map((l, i) => (<span key={l + i} className="flex items-center gap-1"><i className="inline-block h-0.5 w-5" style={{ background: COLORS[i % 2] }} />{l}</span>))}
       </div>
     </div>

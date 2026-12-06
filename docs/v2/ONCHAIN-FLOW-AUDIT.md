@@ -2,7 +2,7 @@
 
 What exists today, traced from the code and from one live trade on Base Sepolia. Nothing here is assumed; sources are named.
 
-## Deployment (Base Sepolia, chain 84532; from `docs/PENDING.md` and on-chain reads)
+## Deployment (Base Sepolia, chain 84532; from on-chain reads)
 | Item | Address / value |
 |---|---|
 | PoolManager (Uniswap v4) | `0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408` |

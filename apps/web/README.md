@@ -26,4 +26,3 @@ Vercel project with Root Directory `apps/web`; see `docs/DEPLOY_VERCEL.md`.
 
 ## Honesty rules in the UI
 - While the API runs the mock engine, the arena shows a MOCK EXECUTION banner, fills show "(mock)" instead of explorer links, and posters are stamped SIMULATED.
-- Art is placeholder (see docs/PENDING.md A11).
