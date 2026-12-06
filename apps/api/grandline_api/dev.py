@@ -8,7 +8,7 @@ import os
 from datetime import timedelta
 
 from grandline.graph import UNIT
-from grandline.mocks import MockLLM, pct
+from grandline.presets import PresetLLM, preset_for
 from grandline_ens.reader import FakeEns, RpcEnsReader
 
 from .auth import AuthError, Identity
@@ -27,42 +27,20 @@ class DevVerifier:
         return Identity(did=f"did:dev:{name}", wallet_address="0x" + name.encode().hex().ljust(40, "0")[:40])
 
 
-class DemoLLM(MockLLM):
-    """Deterministic personalities so a demo always shows trades, a rejection and a winner.
-    `style`: 'trend' follows momentum; 'contrarian' fades it; the contrarian's first trade is deliberately oversized (shows a Riskmaster rejection)."""
-
-    def __init__(self, style: str, clock):
-        super().__init__(clock=clock)
-        self.style, self.n = style, 0
-
-    def _navigator(self, p):
-        mom = p["market"]["momentum"].get("WETH", 0.0)
-        buy = mom >= 0 if self.style == "trend" else mom < 0  # trend buys strength; contrarian buys dips
-        out = super()._navigator({**p, "market": {**p["market"], "momentum": {"WETH": 0.05 if buy else 0.0}}})
-        out["reasoning"] = (f"{self.style}: WETH momentum {pct(mom)}, " + ("entering" if buy else "standing aside"))
-        return out
-
-    def dump_state(self) -> dict:
-        return {**super().dump_state(), "n": self.n}
-
-    def load_state(self, d: dict) -> None:
-        super().load_state(d)
-        self.n = d["n"]
-
-    def _trader(self, p):
-        self.n += 1
-        cap = p["max_trade_amount"]
-        amount = min(p["balance_in"], cap * 3) if (self.style == "contrarian" and self.n == 1) else min(p["balance_in"] // 5, cap)
-        return {"amount_in": str(amount), "slippage_bps": 50}
-
-
 class DemoFactory(MockEngineFactory):
+    """Demo crews run preset strategies (grandline.presets), no LLM key needed. `strategy_of(crew_id)` gives the
+    crew's chosen preset key; a crew without one gets a preset by its seat."""
+
+    def __init__(self, *a, strategy_of=None, **kw):
+        super().__init__(*a, **kw)
+        self.strategy_of = strategy_of or (lambda crew_id: None)
+
     def build(self, rules, crew_ids, starting, clock):
         eng = super().build(rules, crew_ids, starting, clock)
         if self.llm:  # GRANDLINE_LLM=claude: keep the real agents
             return eng
-        for cid, style in zip(crew_ids, ("trend", "contrarian")):
-            eng.crews[cid].runner.deps.llm = DemoLLM(style, clock)
+        for seat, cid in enumerate(crew_ids):
+            eng.crews[cid].runner.deps.llm = PresetLLM(preset_for(self.strategy_of(cid), seat), clock)
         return eng
 
 
@@ -76,8 +54,10 @@ def create_dev_app():
         for name in ("alice", "bob"):
             ens.set(f"{name}.eth", "0x" + name.encode().hex().ljust(40, "0")[:40])
     env = engine_factory_from_env()  # demo auth, but real market/executor when GRANDLINE_MARKET/EXECUTION are set
-    factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor)
-    return create_app(DevVerifier(), store_from_env(), factory, ens,
+    store = store_from_env()
+    strategy_of = lambda cid: ((store.get(f"crew:{cid}") or {}).get("agent_configuration") or {}).get("preset")  # noqa: E731
+    factory = DemoFactory(seed=11, llm=env.llm, market=env.market, executor=env.executor, strategy_of=strategy_of)
+    return create_app(DevVerifier(), store, factory, ens,
                       cors_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
                       round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
 

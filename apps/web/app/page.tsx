@@ -53,7 +53,7 @@ export default function Landing() {
                 <div><div className="text-xs uppercase tracking-[0.25em] text-slate">Crew {side}</div><h3 className="headline text-4xl">{FACTION[side]}</h3></div>
               </header>
               <p className="px-4 font-body text-muted-ink">{line}</p>
-              <p className="mt-2 px-4"><span className="border border-slate px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wider text-slate">Demo strategy · real crews run Claude agents</span></p>
+              <p className="mt-2 px-4"><span className="border border-slate px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wider text-slate">Preset strategy · no API key</span></p>
               <div className="mt-4 grid grid-cols-3 gap-[3px] border-t-[3px] border-ink bg-ink">
                 {ROLES.map((r) => <Character key={r} role={r} side={side} className="w-full bg-paper" />)}
               </div>

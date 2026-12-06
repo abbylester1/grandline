@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from grandline.battle import Battle, BattleError, SettlementBlocked
 from grandline.graph import UNIT
+from grandline.presets import PRESETS
 from grandline.schemas import BattleRules, BattleStatus
 from grandline_ens.names import InvalidName
 from grandline_ens.reader import EnsReader, discover_agent, discover_crew, verify_captain
@@ -32,6 +33,7 @@ LOCK_TTL = 120  # seconds; longer than one function invocation, so a crashed req
 class CrewCreate(BaseModel):
     crew_name: str = Field(min_length=1, max_length=60)
     emblem: str | None = None
+    strategy: str | None = None  # a key of grandline.presets.PRESETS; unset = chosen by seat
 
 
 class BattleCreate(BaseModel):
@@ -210,11 +212,18 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         return None
 
     # ---------- crews ----------
+    @app.get("/strategies")
+    def list_strategies():
+        return [{"key": p.key, "label": p.label, "blurb": p.blurb} for p in PRESETS.values()]
+
     @app.post("/crews", status_code=201)
     def create_crew(body: CrewCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        if body.strategy is not None and body.strategy not in PRESETS:
+            raise HTTPException(422, f"unknown strategy; choose one of {sorted(PRESETS)}")
+        preset = body.strategy or "default"
         crew = {"id": uuid.uuid4().hex, "captain_id": user["id"], "crew_name": body.crew_name, "emblem": body.emblem,
-                "agent_configuration": {"preset": "default"},
-                "agents": [{"agent_role": r, "status": "IDLE", "configuration": {"preset": "default"},
+                "agent_configuration": {"preset": preset},
+                "agents": [{"agent_role": r, "status": "IDLE", "configuration": {"preset": preset},
                             "hedera_account_id": None} for r in ROLES]}
         s.set(f"crew:{crew['id']}", crew)
         s.rpush(f"captain_crews:{user['id']}", crew["id"])
