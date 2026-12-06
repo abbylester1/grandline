@@ -22,8 +22,12 @@ export function friendly(err: unknown): string {
   return MAP.find(([re]) => re.test(raw))?.[1] ?? raw;
 }
 
+/** 8 -> "8 s", 90 -> "1.5 min", 600 -> "10 min". */
+export const fmtDur = (s: number) => (s < 60 ? `${s} s` : `${Math.round((s / 60) * 10) / 10} min`);
+
 export const COPY = {
   halted: (name: string) => `${name} stopped trading: its books did not match the chain. This is the safety check working. At the end it is scored from its on-chain balances.`,
+  bountyRule: "Bounty = the winner's net return % x 1000, never below zero. A flat result earns no bounty.",
   noTrades: "No trades. It held every round.",
   scoreNote: "Scores use the pool's own price. On a thin testnet pool, big buys move it, so a large gain is not proof of skill.",
   walletCreating: "Creating your wallet…",

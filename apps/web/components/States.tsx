@@ -28,7 +28,7 @@ export function LoginGate({ kicker, title, children }: { kicker: string; title: 
 
 /** Load failure for a battle page. A 404/422 means the id is not a battle; anything else may be transient. */
 export function BattleError({ id, error }: { id: string; error: string }) {
-  const missing = /HTTP (404|422)/.test(error);
+  const missing = /not found|HTTP (404|422)/i.test(error);
   return (
     <div className="mx-auto max-w-7xl px-4 py-20 text-center">
       <p className="kicker">{missing ? "Off the chart" : "Connection lost"}</p>

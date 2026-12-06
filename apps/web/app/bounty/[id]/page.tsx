@@ -1,4 +1,5 @@
 "use client";
+import { COPY } from "@/lib/messages";
 import { BattleError } from "@/components/States";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -37,7 +38,7 @@ export default function Bounty() {
         <p className="kicker">Leaderboard · Battle #{b.id}</p>
         <h1 className="headline mt-1 text-6xl">Bounty claimed</h1>
         <div className="panel-manga mt-4 p-4"><CrewHeader side={sideOfCrew(win.id)} name={win.name} captain={captain} /></div>
-        <p className="mt-3 font-body text-muted-ink">Best net return wins. Tie? Smaller dip wins.</p>
+        <p className="mt-3 font-body text-muted-ink">Best net return wins. Tie? Smaller dip wins. {COPY.bountyRule}</p>
         <table className="terminal num mt-4 w-full text-sm">
           <thead className="text-left text-xs uppercase text-slate"><tr><th className="p-2">Crew</th><th>Final NAV</th><th>Return</th><th>Max DD</th><th>Trades</th></tr></thead>
           <tbody>{b.crew_details.map((c) => { const x = r.crews[c.id]; return (

@@ -5,11 +5,11 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NavChart } from "@/components/NavChart";
 import { ActionDetail, CrewStage, Timeline, TxHistory } from "@/components/Battle";
-import { CrewEmblem, type Side } from "@/components/Brand";
+import { CrewEmblem, sideOf, type Side } from "@/components/Brand";
 import { api, fmtUnits, NETWORKS, short, type Battle, type Economy, type EnsCrew, type Leaderboard, type Me, type Portfolio, type TxList } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { arenaState, groupActions, phaseOf, useEventFeed, type ActionView } from "@/lib/battle";
-import { COPY, friendly } from "@/lib/messages";
+import { COPY, fmtDur, friendly } from "@/lib/messages";
 import { usePoll } from "@/lib/hooks";
 
 // ENS text records are untrusted: only render http(s) links (blocks javascript: and data: URLs).
@@ -17,8 +17,8 @@ const httpUrl = (u?: string) => { try { const p = new URL(u ?? ""); return p.pro
 
 const CHAIN_NAMES: Record<number, string> = { 1: "Ethereum", 8453: "Base", 84532: "Base Sepolia", 11155111: "Sepolia" };
 
-type Tab = "timeline" | "transactions" | "risk" | "economy" | "ens";
-const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["economy", "Agent economy"], ["ens", "ENS identity"]];
+type Tab = "timeline" | "transactions" | "risk" | "more";
+const TABS: [Tab, string][] = [["timeline", "Action timeline"], ["transactions", "Transactions"], ["risk", "Risk & failures"], ["more", "Economy & ENS"]];
 const hbar = (tinybar: string) => (Number(tinybar) / 1e8).toFixed(4);
 
 export default function Arena() {
@@ -37,7 +37,10 @@ export default function Arena() {
   const ens = usePoll(async () => Promise.all(ensNames.map((n) => api<EnsCrew>(`/ens/crews/${n}`).catch(() => null))), 60000, [key]);
   const txs = usePoll(() => api<TxList>(`/battles/${id}/transactions`), 4000, [id]);
   const feed = useEventFeed(id);
-  const actions = useMemo(() => groupActions(feed.events, txs.data?.transactions ?? []), [feed.events, txs.data]);
+  const mock = b?.mode === "mock";
+  // Mock battles must not claim on-chain checks: reword the one event whose text says so.
+  const events = useMemo(() => (mock ? feed.events.map((e) => (e.summary === "Balances match the executor on-chain" ? { ...e, summary: "Simulated balances match the simulated executor" } : e)) : feed.events), [feed.events, mock]);
+  const actions = useMemo(() => groupActions(events, txs.data?.transactions ?? []), [events, txs.data]);
   const [tab, setTab] = useState<Tab>("timeline");
   const [open, setOpen] = useState<ActionView | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -45,6 +48,15 @@ export default function Arena() {
   const busy = useRef(false);
 
   const isCreator = !!(b && me.data && me.data.id === b.creator_id);
+  const myCrews = me.data?.crews ?? [];
+  const alreadyIn = !!b?.crew_details.some((c) => myCrews.some((m) => m.id === c.id));
+  const [joinCrew, setJoinCrew] = useState("");
+  async function join() {
+    const cid = joinCrew || myCrews[0]?.id; if (!cid || busy.current) return;
+    busy.current = true; setErr(null);
+    try { await api(`/battles/${id}/crews`, { headers: await auth.headers(), body: { crew_id: cid } }); await battle.refresh(); }
+    catch (e) { setErr(friendly(e)); } finally { busy.current = false; }
+  }
   async function act(path: string) {
     if (busy.current) return;
     busy.current = true; setErr(null);
@@ -69,7 +81,9 @@ export default function Arena() {
   const remaining = b.end_time ? Math.max(0, Math.floor((new Date(b.end_time).getTime() - new Date(b.server_time).getTime()) / 1000)) : b.rules.duration_seconds;
   const latestFor = (cid: string) => actions.filter((a) => a.crewId === cid).at(-1);
   const risk = feed.events.filter((e) => e.type === "trade_rejected" || e.type === "crew_halted" || e.type === "execution_failed");
-  const side = (i: number): Side => (i === 0 ? "A" : "B");
+  // Colour follows the crew's chosen emblem; if both picked the same one, fall back to seat order so they stay distinct.
+  const sides: Side[] = crews.length === 2 && sideOf(crews[0].emblem, 0) === sideOf(crews[1].emblem, 1) ? ["A", "B"] : crews.map((c, i) => sideOf(c.emblem, i));
+  const side = (i: number): Side => sides[i] ?? (i === 0 ? "A" : "B");
   const winner = board.data?.winner ? crews.find((c) => c.id === board.data!.winner) : null;
   const haltedNames = crews.filter((_, i) => P[i]?.halted).map((c) => c.name);
   const st = arenaState(b, { haltedNames, winnerName: winner?.name ?? null });
@@ -80,7 +94,7 @@ export default function Arena() {
     <div className="arena-dark gl-sea min-h-screen"><div className="mx-auto max-w-7xl px-4 py-4">
       {b.mode === "mock" && (
         <div className="mb-3 border-2 border-crimson bg-paper px-3 py-2 text-center text-sm uppercase tracking-widest text-crimson" role="status">
-          Mock execution: simulated market and fills. No funds, no on-chain trades.
+          Simulated battle: fake market, no funds, nothing on-chain.
         </div>)}
 
       {/* A. Battle header */}
@@ -111,15 +125,17 @@ export default function Arena() {
         </details>
       </header>
 
-      {isCreator && (
-        <div className="gl-controls">
-          <span className="uppercase tracking-wider">Creator controls</span>
-          <button className="btn btn-ghost !py-1" disabled={b.status !== "CREWS_REGISTERED"} title="Available when both crews have joined" onClick={() => act("start")}>Start</button>
-          <button className="btn btn-ghost !py-1" disabled={st.key !== "live"} title="Runs while the trading window is open" onClick={() => act("rounds")}>Run round</button>
-          <button className="btn btn-ghost !py-1" disabled={st.key !== "live"} aria-pressed={auto} onClick={() => setAuto(!auto)}>{auto ? "Stop auto" : "Auto-run"}</button>
-          <button className="btn btn-ghost !py-1" disabled={st.key !== "window_over"} title="Available once the trading window has ended" onClick={() => act("end")}>End</button>
-          <button className="btn btn-primary !py-1" disabled={b.status !== "SETTLING"} title="Available after End" onClick={() => act("settle")}>Settle</button>
-        </div>)}
+      {isCreator && st.key !== "complete" && (() => {
+        const next = st.key === "ready" ? { label: "Start battle", path: "start" } : st.key === "live" ? { label: "Run next round", path: "rounds" }
+          : st.key === "window_over" ? { label: "End trading", path: "end" } : st.key === "settling" ? { label: "Settle and pick the winner", path: "settle" } : null;
+        return (
+          <div className="gl-controls">
+            <span className="uppercase tracking-wider">Your move, creator</span>
+            {next ? <button className="btn btn-primary !py-1" onClick={() => act(next.path)}>{next.label}</button>
+              : <span className="text-sm text-line">Start unlocks when both crews have joined.</span>}
+            {st.key === "live" && <button className="btn btn-ghost !py-1" aria-pressed={auto} onClick={() => setAuto(!auto)} title="Runs a round every 3 seconds">{auto ? "Stop auto-run" : "Auto-run rounds"}</button>}
+          </div>);
+      })()}
       {err && <p className="gl-alert" role="alert">{err}</p>}
 
       {/* Lifecycle panels */}
@@ -130,8 +146,16 @@ export default function Arena() {
             {[0, 1].map((i) => <div key={i} className="flex items-center gap-3"><CrewEmblem side={side(i)} className="h-16 w-16" label={crews[i]?.name} />
               <span className="headline text-3xl">{crews[i]?.name ?? "Open seat"}</span>{i === 0 && <span className="headline gl-vs ml-6 text-4xl text-crimson" aria-hidden>VS</span>}</div>)}
           </div>
-          <p className="mt-3 text-center text-sm text-line">Waiting for {crews.length < 2 ? `${2 - crews.length} more crew(s)` : "the creator to start"}. Tokens: {b.rules.allowed_tokens.join(", ")} · {Math.round(b.rules.duration_seconds / 60)} min.</p>
-          {crews.length < 2 && <p className="mt-2 text-center"><Link className="gl-link" href="/lobby">Join from the lobby</Link></p>}
+          <p className="mt-3 text-center text-sm text-line">Waiting for {crews.length < 2 ? `${2 - crews.length} more crew(s)` : "the creator to start"}. Tokens: {b.rules.allowed_tokens.join(", ")} · {fmtDur(b.rules.duration_seconds)}.</p>
+          {crews.length < 2 && auth.authenticated && myCrews.length > 0 && !alreadyIn && (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {myCrews.length > 1 && <select className="border-2 border-ink bg-paper p-1 text-sm text-ink" aria-label="Crew to join with" value={joinCrew || myCrews[0].id} onChange={(e) => setJoinCrew(e.target.value)}>
+                {myCrews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+              <button className="btn btn-primary !py-1" onClick={join}>Join with {(myCrews.find((c) => c.id === (joinCrew || myCrews[0].id)) ?? myCrews[0]).name}</button>
+            </div>)}
+          {crews.length < 2 && auth.authenticated && myCrews.length === 0 && <p className="mt-2 text-center text-sm">You need a crew to join. <Link className="gl-link" href="/crew/new">Build one</Link>.</p>}
+          {crews.length < 2 && !auth.authenticated && <p className="mt-2 text-center text-sm text-line">Log in to join with your crew.</p>}
+          {crews.length < 2 && alreadyIn && <p className="mt-2 text-center text-sm text-line">Your crew is in. Waiting for an opponent. Share this page.</p>}
         </section>)}
       {(st.key === "window_over" || st.key === "settling") && (
         <section className="gl-intro" role="status"><p className="headline text-3xl">{st.title}</p>
@@ -163,15 +187,15 @@ export default function Arena() {
       {/* B. Arena stage + C. intelligence */}
       {live && (
         <div className="gl-stage">
-          {crews[0] && <CrewStage crew={crews[0]} side="A" portfolio={P[0] ?? null} action={latestFor(crews[0].id)} startNav={P[0]?.start_nav}
+          {crews[0] && <CrewStage crew={crews[0]} side={side(0)} mock={mock} portfolio={P[0] ?? null} action={latestFor(crews[0].id)} startNav={P[0]?.start_nav}
             fresh={!!latestFor(crews[0].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
           <section className="gl-center" aria-label="Net return by round">
-            <div className="text-xs uppercase tracking-wider text-line">Net return by round · reconciled snapshots</div>
+            <div className="text-xs uppercase tracking-wider text-line">Net return by round · {mock ? "simulated" : "reconciled snapshots"}</div>
             <NavChart series={P.filter((x): x is Portfolio => !!x)} labels={crews.map((c) => c.name)}
               crewIds={crews.map((c) => c.id)} actions={actions} onInspect={setOpen} />
             <p className="mt-2 text-xs text-line">Priced at the pool&apos;s own rate. On a thin testnet pool, big buys move it.</p>
           </section>
-          {crews[1] && <CrewStage crew={crews[1]} side="B" portfolio={P[1] ?? null} action={latestFor(crews[1].id)} startNav={P[1]?.start_nav}
+          {crews[1] && <CrewStage crew={crews[1]} side={side(1)} mock={mock} portfolio={P[1] ?? null} action={latestFor(crews[1].id)} startNav={P[1]?.start_nav}
             fresh={!!latestFor(crews[1].id)?.events.some((e) => feed.fresh.has(e.event_id))} onInspect={setOpen} />}
         </div>)}
 
@@ -190,13 +214,15 @@ export default function Arena() {
               {l}{k === "transactions" ? ` (${txs.data?.transactions.length ?? 0})` : k === "risk" ? ` (${risk.length})` : ""}</button>))}
         </div>
         <div className="gl-tabpanel" role="tabpanel" id="battle-tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
-          {tab === "timeline" && <Timeline events={feed.events} crews={crews} actions={actions} onInspect={setOpen} />}
+          {tab === "timeline" && <Timeline events={events} crews={crews} actions={actions} onInspect={setOpen} />}
           {tab === "transactions" && <TxHistory txs={txs.data} crews={crews} actions={actions} onInspect={setOpen} />}
           {tab === "risk" && (risk.length === 0 ? <p className="p-3 text-line">Clean sailing: nothing rejected or halted.</p> : (
             <ol className="gl-timeline">{risk.slice().reverse().map((e) => (
               <li key={e.event_id} className="gl-timeline__row"><span className="num text-xs text-line">R{e.round}</span><span className="gl-evidence">{e.type.replace("_", " ")}</span>
                 <span><b>{crews.find((c) => c.id === e.crew_id)?.name}</b><span className="block text-sm text-crimson">{e.summary}</span></span><span /></li>))}</ol>))}
-          {tab === "economy" && (
+          {tab === "more" && (<>
+            <p className="px-3 pt-3 text-sm text-line">Extras: each crew's Hedera agent business, and the ENS names that identify the crew and its agents.</p>
+            <h3 className="headline px-3 pt-3 text-2xl">Agent economy</h3>
             <div className="grid gap-4 p-3 md:grid-cols-2">{crews.map((c, i) => { const ec = econ.data?.[i]; return (
               <div key={c.id} aria-label={`${c.name} agent economy on Hedera`}>
                 <div className="text-xs uppercase tracking-wider text-line">{c.name} · Hedera testnet · separate from trading NAV</div>
@@ -204,9 +230,9 @@ export default function Arena() {
                   <div className="num">{hbar(ec.net_tinybar)} HBAR net <span className="text-xs text-line">({hbar(ec.revenue_tinybar)} in, {hbar(ec.cost_tinybar)} out)</span></div>
                   {ec.entries.slice(-5).reverse().map((e, j) => (<div key={j} className="num text-xs text-line">{e.agent} {e.direction === "REVENUE" ? "+" : "-"}{hbar(e.amount_tinybar)} · {e.purpose}
                     {e.hashscan_url && <> · <a className="gl-link" href={e.hashscan_url} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
-                </>) : <div className="text-sm text-line">No agent payments yet.</div>}
-              </div>); })}</div>)}
-          {tab === "ens" && (
+                </>) : <div className="text-sm text-line">No agent payments. Only crews whose Navigator has a Hedera account (the demo crew Red Tide) run a business.</div>}
+              </div>); })}</div>
+                      <h3 className="headline px-3 text-2xl">ENS identity</h3>
             <div className="grid gap-4 p-3 md:grid-cols-2">{crews.map((c, i) => { const e = ens.data?.[i]; return (
               <div key={c.id} aria-label={`${c.name} ENS identity`}>
                 <div className="text-xs uppercase tracking-wider text-line">{c.name} · {ensNames[i]} · live from Sepolia ENS records</div>
@@ -218,8 +244,8 @@ export default function Arena() {
                     <div className="text-sm text-line">{a.context}</div>
                     {httpUrl(a.endpoints.web) && <a className="gl-link num text-xs" href={httpUrl(a.endpoints.web)!} target="_blank" rel="noreferrer">agent-endpoint[web]</a>}
                   </div>))}
-                </>) : <div className="text-sm text-line">No ENS identity registered for this crew.</div>}
-              </div>); })}</div>)}
+                </>) : <div className="text-sm text-line">No ENS names yet. Crew and agent names are registered by the operator, so a new crew has none.</div>}
+              </div>); })}</div></>)}
         </div>
       </div>
       {openLive && <ActionDetail action={openLive} txs={txs.data} crewName={crews.find((c) => c.id === openLive.crewId)?.name ?? ""}

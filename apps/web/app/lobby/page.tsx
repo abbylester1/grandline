@@ -6,6 +6,7 @@ import { CrewEmblem, sideOf } from "@/components/Brand";
 import { api, fmtUnits, type BattleSummary, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
+import { fmtDur, friendly } from "@/lib/messages";
 
 export default function Lobby() {
   const auth = useAuth();
@@ -14,23 +15,25 @@ export default function Lobby() {
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState<Record<number, string>>({});
+  const [joinWith, setJoinWith] = useState("");
   const [f, setF] = useState({ capital: 10000, duration: 600, maxTrade: 2000, pool: "WETH/USDC-3000" });
 
+  const crews = me.data?.crews ?? [];
   async function create() {
     setErr(null);
     try {
       const b = await api<{ id: number }>("/battles", { headers: await auth.headers(), body: {
         pool_id: f.pool, starting_capital_usdc: f.capital, duration_seconds: f.duration, max_trade_usdc: f.maxTrade } });
+      const cid = joinWith || crews[0]?.id;  // the creator takes the first seat with their crew
+      if (cid && joinWith !== "none") await api(`/battles/${b.id}/crews`, { headers: await auth.headers(), body: { crew_id: cid } }).catch(() => undefined);
       router.push(`/arena/${b.id}`);
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { setErr(friendly(e)); }
   }
   async function join(id: number, crewId: string) {
     setErr(null);
     try { await api(`/battles/${id}/crews`, { headers: await auth.headers(), body: { crew_id: crewId } }); router.push(`/arena/${id}`); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }
-  const crews = me.data?.crews ?? [];
-
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
       <section className="md:col-span-2">
@@ -48,17 +51,17 @@ export default function Lobby() {
                 {b.crew_details.length === 0 ? <span className="text-slate">Waiting for crews</span> : b.crew_details.map((c, i) => (
                   <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline gl-vs text-crimson" aria-hidden>VS</span>}
                     <CrewEmblem side={sideOf(c.emblem, i)} className="h-8 w-8" label={c.name} /><span className="truncate font-body">{c.name}</span></span>))}
-                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {Math.round(b.duration_seconds / 60)} min</div>
+                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {fmtDur(b.duration_seconds)}</div>
               </div>
               <Link href={b.status === "COMPLETED" ? `/bounty/${b.id}` : `/arena/${b.id}`} className="btn btn-ghost !py-1 text-sm">{b.status === "COMPLETED" ? "Result" : "Watch"}</Link>
               {b.status === "CREATED" && crews.length > 0 && (
                 // Choosing a crew only selects it; joining is a separate, explicit press (arrow keys change a closed select).
                 <span className="flex items-center gap-2">
-                  <select className="border-2 border-ink bg-paper p-1 text-sm" value={pick[b.id] ?? ""} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })} aria-label={`Crew to join battle ${b.id} with`}>
+                  <select className="border-2 border-ink bg-paper p-1 text-sm" value={pick[b.id] ?? (crews.length === 1 ? crews[0].id : "")} onChange={(e) => setPick({ ...pick, [b.id]: e.target.value })} aria-label={`Crew to join battle ${b.id} with`}>
                     <option value="">Choose crew…</option>
                     {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
-                  <button type="button" className="btn btn-primary !py-1 text-sm" disabled={!pick[b.id]} onClick={() => join(b.id, pick[b.id])}>Join</button>
+                  <button type="button" className="btn btn-primary !py-1 text-sm" disabled={!(pick[b.id] ?? (crews.length === 1 ? crews[0].id : ""))} title="Choose a crew first" onClick={() => join(b.id, pick[b.id] ?? crews[0].id)}>Join</button>
                 </span>
               )}
             </div>
@@ -82,7 +85,10 @@ export default function Lobby() {
               <label key={k} className="gl-label">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
             ))}
             <label className="gl-label">Pool<input className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.pool} onChange={(e) => setF({ ...f, pool: e.target.value })} /></label>
-            <button className="btn btn-primary w-full" onClick={create}>Create</button>
+            {crews.length > 0 && <label className="gl-label">Take the first seat with
+              <select className="mt-1 w-full border-2 border-ink bg-paper p-1" value={joinWith || crews[0].id} onChange={(e) => setJoinWith(e.target.value)}>
+                {crews.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="none">Nobody (I will join later)</option></select></label>}
+            <button className="btn btn-primary w-full" onClick={create}>Create and join</button>
             <p className="text-xs text-slate">On a deployment with on-chain execution, a battle also needs an on-chain battle, funded executor contracts and an admin mapping before it can start; otherwise Start is refused with the reason.</p>
             {crews.length === 0 && <p className="text-slate">You need a crew to join: <Link className="underline" href="/crew/new">build one</Link>.</p>}
           </div>

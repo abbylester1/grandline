@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { short, type BattleEvent, type CrewDetail } from "@/lib/api";
 import { EVENT_LABEL, EVIDENCE_LABEL, type ActionView } from "@/lib/battle";
@@ -16,6 +17,7 @@ export function Timeline({ events, crews, onInspect, actions }: {
   };
   const name = (id: string | null) => (id ? crews.find((c) => c.id === id)?.name ?? short(id) : "Battle");
   const shown = events.filter((e) => (crew === "all" || e.crew_id === crew) && (cls === "all" || e.evidence_class === cls)).slice().reverse();
+  const [all, setAll] = useState(false);
   const byAction = new Map(actions.map((a) => [a.actionId, a]));
   // Fold runs of identical rows (same crew, type and text: e.g. 26 holds in a row) so real actions stay visible.
   const rows: { e: BattleEvent; n: number; first: BattleEvent }[] = [];
@@ -35,7 +37,7 @@ export function Timeline({ events, crews, onInspect, actions }: {
       </div>
       {shown.length === 0 ? <p className="p-3 text-line">No events yet.</p> : (
         <ol className="gl-timeline">
-          {rows.map(({ e, n, first }) => {
+          {(all ? rows : rows.slice(0, 8)).map(({ e, n, first }) => {
             const a = byAction.get(e.action_id);
             return (
               <li key={e.event_id} className={`gl-timeline__row${n > 1 ? " is-run" : ""}${a?.tx ? " has-tx" : ""}`} data-evidence={e.evidence_class}>
@@ -47,6 +49,7 @@ export function Timeline({ events, crews, onInspect, actions }: {
               </li>);
           })}
         </ol>)}
+      {rows.length > 8 && <button type="button" className="gl-link p-3 text-sm" onClick={() => setAll(!all)}>{all ? "Show latest only" : `Show all ${rows.length} rows`}</button>}
     </div>
   );
 }
