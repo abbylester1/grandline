@@ -246,8 +246,10 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                     close_window(s, row, eng)
                 elif row["status"] == "SETTLING":
                     finish(s, row, eng)
-            except (BattleError, HTTPException):
-                pass  # not ready or blocked: the creator can still act, and the next read tries again
+            except Exception:  # noqa: BLE001
+                # Anything can fail here (market down, pool at its price limit, chain RPC): a read must never turn into a
+                # 500 because a background close/settle could not run. The creator can still act, and the next read retries.
+                pass
 
     def advance(s: Store, row: dict) -> None:
         """Lazy scheduler: run rounds that are due. Never blocks a read; another request may already be advancing."""
