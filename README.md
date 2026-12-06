@@ -109,26 +109,28 @@ The arena shows each step's real status. A proposal is not an approval, an appro
 
 ## Uniswap v4 integration
 
-Every crew trade is a real swap through a Uniswap v4 pool that carries `GrandlineBattleHook`. Agents only propose; the contracts decide what may execute.
+Every crew trade is a real swap through a Uniswap v4 pool that carries `GrandlineBattleHook`. Agents only propose; the contracts decide what may execute. Links below are pinned to commit `7d17968`, so the line numbers stay valid.
 
-- **`BattleManager`** creates a battle for one pool with per-direction swap caps and a duration, registers one executor per crew, and opens and closes trading.
-- **`BattleExecutor`** holds one crew's funds. Only the operator key can call `swap`; the owner can withdraw only when no battle using it is open.
-- **`GrandlineBattleHook`**: `beforeSwap` reverts unless the swap comes from a registered executor, the battle is active and bound to this pool, the swap is exact-input, and the amount is within that direction's cap. `afterSwap` emits a `SwapRecorded` entry for every swap.
-- Every swap is simulated before it is signed, so a rule violation fails without spending gas.
+### What we use from Uniswap v4
 
-**Where to verify the integration** (for reviewers):
+| Uniswap piece | How GRANDLINE uses it | Code |
+|---|---|---|
+| **Custom hook** (`BaseHook`, `beforeSwap`, `afterSwap`) | The hook is the rulebook. `beforeSwap` blocks any swap that is outside the battle window, from an unregistered executor, on the wrong pool, not exact-input, or over the per-direction cap. `afterSwap` records every swap. | [`GrandlineBattleHook.sol:18`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L18) (contract), [`GrandlineBattleHook.sol:57`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L57) (permissions), [`GrandlineBattleHook.sol:63-87`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L63-L87) (`beforeSwap`), [`GrandlineBattleHook.sol:90-115`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L90-L115) (`afterSwap`) |
+| **Hook address mining** (`HookMiner`, `Hooks.*_FLAG`) | The hook address must encode its permission bits. We mine a CREATE2 salt, then deploy through the CREATE2 factory. | [`DeployGrandline.s.sol:23-32`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/script/DeployGrandline.s.sol#L23-L32) |
+| **`hookData`** | Each swap carries `abi.encode(battleId, crewId)` so the hook knows which battle and crew it is checking. | [`GrandlineBattleHook.sol:69-71`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L69-L71) (decode), [`BattleExecutor.sol:84-92`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/BattleExecutor.sol#L84-L92) (encode) |
+| **`PoolManager.unlock` + `swap`** | Each crew's executor contract swaps directly on the `PoolManager`: `unlock`, `swap` (exact-input, full price range), `sync`, transfer, `settle`, `take`. | [`BattleExecutor.sol:65-80`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/BattleExecutor.sol#L65-L80) (`swap`, `unlock`), [`BattleExecutor.sol:84-92`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/BattleExecutor.sol#L84-L92) (`PoolManager.swap`), [`BattleExecutor.sol:103-107`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/BattleExecutor.sol#L103-L107) (settle and take) |
+| **`sender` as the caller of `PoolManager.swap`** | The hook checks that `sender` is the executor registered for that crew, so one crew cannot trade as the other. | [`GrandlineBattleHook.sol:74-76`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L74-L76) |
+| **`PoolKey` / `PoolId`** | The hook only accepts the battle's own pool (`key.toId()` must match the battle's pool id). | [`GrandlineBattleHook.sol:77-78`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/src/GrandlineBattleHook.sol#L77-L78) |
+| **`PoolManager.initialize` and liquidity** | Setup creates the USDC/WETH pool with the hook and seeds it using `PoolModifyLiquidityTest` and `LiquidityAmounts`. | [`SetupBattle.s.sol:56-84`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/script/SetupBattle.s.sol#L56-L84) |
+| **`StateView.getSlot0` / `getLiquidity`** | Python reads the live pool price and depth with plain `eth_call`s to value both crews at one shared price. | [`providers.py:74-75`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/agents/grandline/providers.py#L74-L75) (selectors), [`providers.py:107-119`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/agents/grandline/providers.py#L107-L119) (price from `sqrtPriceX96`) |
+| **Swap simulation before signing** | The same swap path is simulated first, so a hook rule violation or low output fails with no gas spent. | [`onchain.py:120-147`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/agents/grandline/onchain.py#L120-L147) |
+| **Local v4 stack for tests** | A full `PoolManager` is deployed on anvil for end-to-end tests. | [`LocalStack.s.sol:36-48`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/script/LocalStack.s.sol#L36-L48), [`GrandlineBattle.t.sol:43`](https://github.com/abbylester1/grandline/blob/7d17968f0097753264d60295729e8565f0d4e962/contracts/test/GrandlineBattle.t.sol#L43) (`deployCodeTo` the hook) |
 
-| What | Where |
-|---|---|
-| Hook permissions (`beforeSwap`, `afterSwap` only) | [`GrandlineBattleHook.sol:57`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L57) |
-| Only the registered executor may trade (`sender` check) | [`GrandlineBattleHook.sol:63-76`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L63-L76) |
-| Exact-input only | [`GrandlineBattleHook.sol:82`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L82) |
-| Every swap recorded (`SwapRecorded`) | [`GrandlineBattleHook.sol:90-114`](https://github.com/abbylester1/grandline/blob/main/contracts/src/GrandlineBattleHook.sol#L90-L114) |
-| Executor swaps through `PoolManager.unlock` | [`BattleExecutor.sol:65-84`](https://github.com/abbylester1/grandline/blob/main/contracts/src/BattleExecutor.sol#L65-L84) |
-| Hook address mining and CREATE2 deploy | [`DeployGrandline.s.sol:18-32`](https://github.com/abbylester1/grandline/blob/main/contracts/script/DeployGrandline.s.sol#L18-L32) |
-| Pool price read from `StateView.getSlot0` | [`providers.py:74-109`](https://github.com/abbylester1/grandline/blob/main/agents/grandline/providers.py#L74-L109) |
-| Swap simulated before signing | [`onchain.py:120-147`](https://github.com/abbylester1/grandline/blob/main/agents/grandline/onchain.py#L120-L147) |
-| Live swap through the hook on Base Sepolia | [tx `0xe90d42...c737`](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) |
+### Proof it ran on Base Sepolia
+
+- Hook: [`0xF83c46...40C0`](https://sepolia.basescan.org/address/0xF83c4615045a1a6801abB4119fcbbD4e743b40C0).
+- A swap sent by the live app through the hook: [`0xe90d42...c737`](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) (1 USDC to about 0.00044 WETH).
+- Contract roles: **`BattleManager`** holds the battle rules and the crew-to-executor registry; **`BattleExecutor`** holds one crew's funds and is the only swap caller; the owner can withdraw only when no battle using it is open.
 
 ## Trust model
 
