@@ -355,3 +355,20 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 @media (max-width: 900px) { .gl-stats { grid-template-columns: repeat(2, 1fr); } }
 
 .btn-primary, a.btn-primary { color: #fff; }
+/* Battle overview cards */
+.gl-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.gl-card { display: flex; flex-direction: column; background: var(--gl-panel-dark); border: 1px solid var(--gl-muted-ink); }
+.gl-card > header { padding: 1rem 1.25rem .75rem; border-bottom: 1px solid var(--gl-muted-ink); }
+.gl-card > header p { font-size: .8rem; color: var(--gl-line); margin-top: .1rem; }
+.gl-card__body { flex: 1; padding: 1rem 1.25rem; }
+.gl-card__big { display: block; font-size: 2.6rem; line-height: 1; font-weight: 500; margin-bottom: .75rem; }
+.gl-card > footer { padding: .6rem 1.25rem; border-top: 1px solid var(--gl-muted-ink); font-size: .85rem; }
+.gl-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.gl-rows > li { display: flex; align-items: center; gap: .75rem; }
+.gl-sentence { display: block; font-size: .85rem; color: var(--gl-line); line-height: 1.35; }
+.gl-pill { min-width: 2.2rem; text-align: center; border: 1px solid var(--gl-muted-ink); padding: .1rem .4rem; font-size: .8rem; }
+.gl-bar { display: block; height: 6px; margin-top: .35rem; background: var(--gl-muted-ink); }
+.gl-bar > i { display: block; height: 100%; background: var(--gl-horizon-on-dark, #6f9bd8); }
+.gl-details__panel { background: var(--gl-panel-dark); color: var(--gl-paper); width: min(880px, 100%); border-left: 3px solid var(--gl-muted-ink); }
+.gl-details__panel .text-line { color: var(--gl-line); }
+@media (max-width: 800px) { .gl-cards { grid-template-columns: 1fr; } }
