@@ -19,7 +19,7 @@ class BattleError(Exception):
 
 
 class SettlementBlocked(BattleError):
-    """Reconciliation failed or a crew is halted: refuse to declare a winner (fail closed)."""
+    """Kept for callers that catch it. Settlement no longer raises it: a halted crew is valued from the chain (see settle)."""
 
 
 @dataclass
@@ -43,6 +43,7 @@ class CrewResult:
     risk_violations: int
     gas_and_fees_paid: float
     final_balances: dict[str, int]
+    halted: bool = False  # books disagreed with the chain; valued from on-chain balances
 
 
 @dataclass
@@ -118,18 +119,25 @@ class Battle:
         # Final reconciliation against on-chain balances, then one shared valuation for both crews.
         for cid, c in self.crews.items():
             self._reconcile(cid, c.runner.state())
-        halted = [cid for cid, c in self.crews.items() if c.runner.state().get("halted")]
-        if self.mismatches or halted:
-            raise SettlementBlocked(f"unreconciled mismatches={len(self.mismatches)} halted_crews={halted}")
+        # A crew whose books disagree with the chain is halted. It is still scored, conservatively (lower of books and chain per
+        # token), and its result carries halted=True so the arena can say so.
+        mismatched = {m.crew_id for m in self.mismatches}
 
         snap = self.market.snapshot(sorted(self.rules.allowed_tokens))
         results: dict[str, CrewResult] = {}
         for cid, c in self.crews.items():
             st = c.runner.state()
             p = Portfolio.model_validate(st["portfolio"])
+            if cid in mismatched:
+                # Per token, the lower of our books and the chain: a loss the books missed counts, but an unexplained
+                # inflow (e.g. tokens sent to the executor) cannot raise a halted crew's score.
+                chain = c.balances()
+                p = p.model_copy(update={"balances": {t: min(p.balances.get(t, 0), chain.get(t, 0))
+                                                      for t in set(p.balances) | set(chain)}})
             final_nav = mark_to_market(p.balances, snap.prices, st.get("gas_paid", 0.0))
             c.snapshots.append(self._snap_row(cid, st["round"] + 1, snap.timestamp, final_nav, p.start_nav, p.peak_nav))
             results[cid] = self._crew_result(cid, c, st, p, final_nav)
+            results[cid].halted = cid in mismatched or bool(st.get("halted"))
         self.result = BattleResult(self.rules.battle_id, self._winner(results), results, snap.prices, snap.timestamp)
         self.status = BattleStatus.COMPLETED
         return self.result

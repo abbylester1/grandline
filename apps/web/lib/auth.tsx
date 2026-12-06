@@ -1,12 +1,16 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { PrivyProvider, useIdentityToken, usePrivy } from "@privy-io/react-auth";
+import { PrivyProvider, useIdentityToken, useLinkAccount, usePrivy, useUser } from "@privy-io/react-auth";
 
 // One interface for both providers so pages never care which login is active.
 export type Auth = {
   ready: boolean; authenticated: boolean; label: string | null; mode: "privy" | "dev";
   /** Privy only: opens the connect-wallet flow. `wallet` is the connected address, if any. */
   linkWallet?: () => void; wallet?: string | null;
+  /** Privy only: changes whenever Privy issues a new identity token (e.g. after linking a wallet), so pages refetch /me. */
+  identityKey?: string | null;
+  /** Privy only: outcome of the last link attempt. */
+  linkResult?: { ok: boolean; message: string } | null;
   login: (devName?: string) => void; logout: () => void; headers: () => Promise<Record<string, string>>;
 };
 const Ctx = createContext<Auth | null>(null);
@@ -31,18 +35,26 @@ function DevAuth({ children }: { children: React.ReactNode }) {
 
 /** Privy: sends the access token as Bearer and the identity token in Privy's `privy-id-token` header (docs.privy.io). */
 function PrivyBridge({ children }: { children: React.ReactNode }) {
-  const { ready, authenticated, login, logout, getAccessToken, user, linkWallet } = usePrivy();
+  const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
+  const { refreshUser } = useUser();
   const { identityToken } = useIdentityToken();
+  const [linkResult, setLinkResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // Linking issues a new identity token; ask Privy for it now so the API sees the wallet on the next request.
+  const { linkWallet } = useLinkAccount({
+    onSuccess: () => { setLinkResult({ ok: true, message: "Wallet connected." }); void refreshUser(); },
+    onError: (e) => setLinkResult({ ok: false, message: `Wallet not connected: ${String(e).replace(/_/g, " ")}` }),
+  });
   const value = useMemo<Auth>(() => ({
     ready, authenticated, mode: "privy",
     label: user?.email?.address ?? user?.wallet?.address ?? (authenticated ? "captain" : null),
     login: () => login(), logout: () => { void logout(); },
-    linkWallet: () => linkWallet(), wallet: user?.wallet?.address ?? null,
+    linkWallet: () => { setLinkResult(null); linkWallet(); }, wallet: user?.wallet?.address ?? null,
+    identityKey: identityToken ? identityToken.slice(-24) : null, linkResult,
     headers: async () => {
       const t = await getAccessToken();
       return t ? { Authorization: `Bearer ${t}`, ...(identityToken ? { "privy-id-token": identityToken } : {}) } : {};
     },
-  }), [ready, authenticated, user, identityToken, login, logout, getAccessToken, linkWallet]);
+  }), [ready, authenticated, user, identityToken, login, logout, getAccessToken, linkWallet, linkResult]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

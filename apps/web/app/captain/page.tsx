@@ -6,16 +6,21 @@ import { api, fmtPct, short, type BattleSummary, type Leaderboard, type Me } fro
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
 import { LoginGate } from "@/components/States";
+import { COPY, friendly } from "@/lib/messages";
 
 type Profile = { record: { battles: number; wins: number; best_net_return_pct: number | null } };
 type HistoryRow = { battle: BattleSummary; crewName: string; won: boolean; ret: number | null };
+
+const stateText = (b: BattleSummary) =>
+  b.status === "CREATED" ? (b.crew_details.length < 2 ? "Waiting for opponent" : "Created")
+  : b.status === "CREWS_REGISTERED" ? "Ready to start" : b.status === "ACTIVE" ? "Live" : b.status === "SETTLING" ? "Settling" : "Complete";
 
 /** Bounty for one win, same rule as the poster: net return % x 1000, never negative. */
 const bountyOf = (ret: number | null) => Math.max(0, Math.round((ret ?? 0) * 1000));
 
 export default function CaptainPage() {
   const auth = useAuth();
-  const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
+  const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated, auth.identityKey]);
   const prof = usePoll(async () => (me.data ? api<Profile>(`/captains/${me.data.id}`) : null), 0, [me.data?.id]);
   const history = usePoll(async (): Promise<HistoryRow[]> => {
     const mine = new Set(me.data?.crews.map((c) => c.id) ?? []);
@@ -37,14 +42,15 @@ export default function CaptainPage() {
   const [msg, setMsg] = useState<string | null>(null);
   async function link() {
     setMsg(null);
-    try { await api("/captains/me/ens", { headers: await auth.headers(), body: { name: ens } }); setMsg("Linked."); await me.refresh(); }
-    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    try { await api("/captains/me/ens", { headers: await auth.headers(), body: { name: ens } }); setMsg("ENS name linked."); await me.refresh(); }
+    catch (e) { setMsg(friendly(e)); }
   }
   if (!auth.authenticated) return <LoginGate kicker="Captain" title="Your captain profile"><p className="mt-2 font-body text-muted-ink">Log in to see your crews, record and bounty.</p></LoginGate>;
   const m = me.data;
   const H = history.data ?? [];
   const bounty = H.filter((h) => h.won).reduce((s, h) => s + bountyOf(h.ret), 0);
   const firstCrew = m?.crews[0];
+  const pending = H.filter((h) => h.battle.status !== "COMPLETED").length;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -62,12 +68,13 @@ export default function CaptainPage() {
             <div className="flex gap-2"><dt className="w-16 text-slate">Crew</dt><dd>{m?.crews.map((c) => c.name).join(", ") || "none"}</dd></div>
           </dl>
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([["Battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins],
+            {([["Completed battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins],
               ["Best return", prof.data?.record.best_net_return_pct == null ? "-" : fmtPct(prof.data.record.best_net_return_pct)],
               ["Bounty", bounty.toLocaleString("en-US")]] as const).map(([l, v]) => (
               <div key={l} className="terminal p-3"><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>
             ))}
           </div>
+          {pending > 0 && <p className="mt-2 text-xs text-slate">Stats count finished battles only. {pending} of your battle{pending > 1 ? "s are" : " is"} not finished yet.</p>}
         </div>
       </div>
 
@@ -80,7 +87,7 @@ export default function CaptainPage() {
               <tbody>{H.map((h) => (
                 <tr key={h.battle.id} className="border-t border-line">
                   <td className="p-2"><Link className="inline-block min-h-6 min-w-6 px-1 py-1 underline" href={h.battle.status === "COMPLETED" ? `/bounty/${h.battle.id}` : `/arena/${h.battle.id}`}>#{h.battle.id}</Link></td>
-                  <td className="font-ui">{h.crewName}</td><td>{h.battle.status}</td><td>{fmtPct(h.ret)}</td>
+                  <td className="font-ui">{h.crewName}</td><td>{stateText(h.battle)}</td><td>{fmtPct(h.ret)}</td>
                   <td className="pr-2 text-right">{h.battle.status !== "COMPLETED" ? "-" : h.won ? <span className="text-crimson">WON · {bountyOf(h.ret).toLocaleString("en-US")}</span> : "lost"}</td>
                 </tr>))}</tbody>
             </table>
@@ -88,24 +95,28 @@ export default function CaptainPage() {
           {m?.crews.length === 0 && <p className="mt-3 text-slate">No crew yet. <Link className="underline" href="/crew/new">Build one</Link>.</p>}
         </section>
         <section aria-labelledby="ens" className="panel h-fit p-5">
-          <h2 id="ens" className="headline text-3xl">ENS identity</h2>
-          {m && !m.wallet_address ? (
-            <>
-              <p className="mt-1 text-sm text-slate">An ENS name must resolve to your wallet, so connect one first. Log out and in again to get a free wallet, or connect the one that owns your ENS name.</p>
-              {auth.linkWallet
-                ? <button className="btn btn-primary mt-3" onClick={auth.linkWallet}>Connect wallet</button>
-                : <p className="mt-3 text-sm text-slate">Wallet linking is available with a real login.</p>}
-            </>
-          ) : (
-            <>
-              <p className="mt-1 text-sm text-slate">The name must resolve to your wallet. Claims are checked live, never trusted. A wallet we created for you owns no ENS name yet; connect the wallet that owns yours.</p>
-              <div className="mt-3 flex gap-2">
+          <h2 id="ens" className="headline text-3xl">ENS identity <span className="text-sm text-slate">(optional)</span></h2>
+          <p className="mt-1 text-sm text-slate">Your crew already has its own ENS names. This is only your public captain name: instead of "Captain" you show as <span className="num">you.eth</span>. Skipping it changes nothing about your battles.</p>
+          <ol className="mt-3 grid gap-3 text-sm">
+            <li>
+              <b>1. Wallet</b>{" "}
+              {m?.wallet_address ? <span className="num text-slate" title={m.wallet_address}>connected: {short(m.wallet_address)}</span>
+                : auth.wallet ? <span className="text-slate">{COPY.walletCreating}</span> : <span className="text-slate">{COPY.walletMissing}</span>}
+              {!m?.wallet_address && (auth.linkWallet
+                ? <div><button className="btn btn-primary mt-2" onClick={auth.linkWallet}>Connect wallet</button></div>
+                : <p className="mt-1 text-slate">Wallet linking is available with a real login.</p>)}
+              {auth.linkResult && !m?.wallet_address && <p className="mt-1" role="status">{auth.linkResult.message}</p>}
+            </li>
+            <li className={m?.wallet_address ? "" : "opacity-50"}>
+              <b>2. Name and link</b>
+              <p className="text-slate">The name must point to the wallet above, on Sepolia. We check it live, so a name you don&apos;t own is refused.</p>
+              <div className="mt-2 flex gap-2">
                 <label className="sr-only" htmlFor="ens-name">ENS name</label>
-                <input id="ens-name" className="field num" placeholder="name.eth" value={ens} onChange={(e) => setEns(e.target.value)} />
-                <button className="btn btn-primary" onClick={link} disabled={!ens}>Link</button>
+                <input id="ens-name" className="field num" placeholder="name.eth" value={ens} disabled={!m?.wallet_address} onChange={(e) => setEns(e.target.value)} />
+                <button className="btn btn-primary" onClick={link} disabled={!ens || !m?.wallet_address}>Link</button>
               </div>
-            </>
-          )}
+            </li>
+          </ol>
           {msg && <p className="mt-2 text-sm" role="status">{msg}</p>}
         </section>
       </div>

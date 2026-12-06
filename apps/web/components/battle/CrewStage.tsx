@@ -72,7 +72,7 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
         <div className={`num ${ret == null ? "" : ret >= 0 ? "text-up-dark" : "text-down-dark"}`}>{fmtPct(ret)} net return
           {startNav != null && <span className="text-xs text-line"> · from {fmtUsd(startNav)}</span>}</div>
         <div className="num text-xs text-line">{last ? `valued ${new Date(last.timestamp).toLocaleTimeString()} · round ${last.round}` : "not valued yet"}</div>
-        {portfolio?.halted && <div className="gl-halt" role="status">Halted: balances did not reconcile with the chain. No further trades until an operator reconciles.</div>}
+        {portfolio?.halted && <div className="gl-halt" role="status">This crew stopped trading: its books did not match the chain. That is the safety check working. At the end it is scored from its on-chain balances.</div>}
       </div>
       <div key={latest?.event_id ?? "none"} className={`gl-banner relative ${motion}`} role="status">
         {fresh && tone === "good" && <span className="gl-burst" aria-hidden />}
