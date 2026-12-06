@@ -26,7 +26,7 @@ Last updated 2026-12-06. Tick an item when it is resolved; I will update the sta
 | B2 | ~~Deploy to Base Sepolia, do one swap through the hook~~ | DONE 2026-12-05: BattleManager 0xF08b5da9aB8456CeD1e680aDD9C11D158E41b01e, hook 0xF83c4615045a1a6801abB4119fcbbD4e743b40C0, battle 1 with executors 0x0306f90b15E039C34Db447e982260AB9688cF75d / 0x7A065884894f0E740f05ED0FB5DDa6395bE24907 (7 USDC each, small test sizes). First swap through the hook: tx 0x06794990ba0ff360fc4e9f72b5c79cce627962d83f9c1784252be8fcedd9be0d. Battle 2 (executors 0x7E09a283Bee44eea03b0cBB96f4a93c6A619f95b / 0x34530e52a3c9f2a6c6736e19Eff53bFD80025739, 7 USDC each) is mapped to live API battle 1; the API runs on-chain execution with pool prices (demo auth, scripted demo agents). API battle 1 started 2026-12-05; first app-driven swap tx 0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737 (1 USDC -> 0.000440 WETH). Quotes come from simulating the swap on the pool. |
 | B3 | Create and fund Hedera testnet accounts (agent, provider, buyer) and give me account IDs; keys via env, never chat | No accounts or keys |
 | B4 | Register the ENS name and set records (I generate the exact record list) | Needs the name owner's wallet |
-| B5 | Submit the **Uniswap Developer Feedback Form**; fill `FEEDBACK.md` from real build friction | Must be submitted by you |
+| B5 | ~~Submit the Uniswap Developer Feedback Form; fill `FEEDBACK.md`~~ | DONE 2026-12-06: `FEEDBACK.md` written from real friction; form submitted by you. |
 | B6 | ~~Re-verify Uniswap v4 Base Sepolia addresses~~ | DONE 2026-12-05: PoolManager, CREATE2 deployer and WETH have code on Base Sepolia. |
 
 ## C. Verification gaps in what is already built
@@ -72,8 +72,9 @@ Uniswap and ENS qualification text was cut off on the page read; re-check the pr
 
 **Uniswap Foundation: Build with Uniswap** ($3,000 / 1,500 / 1,000 / 500)
 - [x] Public repo, open-source code (MIT).
-- [ ] `FEEDBACK.md` at repo root: file exists but is an empty template. Fill from real build friction (hook mining, permission bits, testnet addresses, docs gaps).
-- [ ] Completed Uniswap feedback form submission (B5, yours).
+- [x] `FEEDBACK.md` at repo root, filled.
+- [x] Completed Uniswap feedback form submission (B5).
+- [x] README points to contracts and lines of code (verification table in the Uniswap section).
 - Submissions without these are audited before winners are finalized.
 
 **ENS: Best Integration of AI Agents with ENSv2** ($5,000: 2k / 1.5k / 1k / 500)
