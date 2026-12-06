@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
 import { LoginGate } from "@/components/States";
 import { COPY, friendly } from "@/lib/messages";
+import { AVATARS, avatarOf } from "@/lib/avatars";
 
 type Profile = { record: { battles: number; wins: number; best_net_return_pct: number | null } };
 type HistoryRow = { battle: BattleSummary; crewName: string; won: boolean; ret: number | null };
@@ -49,6 +50,18 @@ export default function CaptainPage() {
     const t = setTimeout(() => void me.refresh(), 1500);
     return () => clearTimeout(t);
   }, [auth.wallet]);
+  // Privy can take a few seconds to put a new wallet in the identity token. Re-check until the API sees it, then stop.
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!auth.wallet || me.data?.wallet_address || tries >= 10) return;
+    const t = setTimeout(() => { setTries((n) => n + 1); void me.refresh(); }, 2000);
+    return () => clearTimeout(t);
+  }, [auth.wallet, me.data?.wallet_address, tries]);
+  const [picking, setPicking] = useState(false);
+  async function pick(id: string) {
+    try { await api("/captains/me/avatar", { headers: await auth.headers(), body: { avatar: id } }); await me.refresh(); setPicking(false); }
+    catch (e) { setMsg(friendly(e)); }
+  }
   const [ens, setEns] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   async function link() {
@@ -66,9 +79,18 @@ export default function CaptainPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
-        {/* Captain portrait: the captain's crew emblem (the brand kit has no captain portraits yet). */}
-        <div className="panel-manga screentone p-6">
-          {firstCrew ? <CrewEmblem side={sideOf(firstCrew.emblem)} className="w-full" label={firstCrew.name} /> : <Emblem className="w-full" />}
+        {/* Captain picture: chosen from the painted characters, saved to the profile. */}
+        <div className="panel-manga screentone p-4">
+          {(() => { const av = avatarOf(m?.avatar);
+            return av ? <img src={av.src} alt={av.label} className={`w-full ${av.id.startsWith("crew") ? "p-4" : "aspect-[4/5] object-cover"}`} />
+              : firstCrew ? <CrewEmblem side={sideOf(firstCrew.emblem)} className="w-full p-4" label={firstCrew.name} /> : <Emblem className="w-full p-4" />; })()}
+          <button type="button" className="btn btn-ghost mt-3 w-full !py-1 text-sm" aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Close" : "Change picture"}</button>
+          {picking && (
+            <ul className="mt-3 grid grid-cols-4 gap-2" aria-label="Choose your captain picture">
+              {AVATARS.map((a) => (
+                <li key={a.id}><button type="button" title={a.label} aria-label={a.label} aria-pressed={m?.avatar === a.id} onClick={() => void pick(a.id)}
+                  className={`block w-full border-2 ${m?.avatar === a.id ? "border-crimson" : "border-ink"}`}><img src={a.src} alt="" className="aspect-square w-full object-cover" /></button></li>))}
+            </ul>)}
         </div>
         <div>
           <p className="kicker">Captain</p>
@@ -78,11 +100,11 @@ export default function CaptainPage() {
             <div className="flex gap-2"><dt className="w-16 text-slate">Wallet</dt><dd className="num" title={m?.wallet_address ?? undefined}>{short(m?.wallet_address)}</dd></div>
             <div className="flex gap-2"><dt className="w-16 text-slate">Crew</dt><dd>{m?.crews.map((c) => c.name).join(", ") || "none"}</dd></div>
           </dl>
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {([["Completed battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins],
               ["Best return", prof.data?.record.best_net_return_pct == null ? "-" : fmtPct(prof.data.record.best_net_return_pct)],
               ["Bounty", bounty.toLocaleString("en-US")]] as const).map(([l, v]) => (
-              <div key={l} className="terminal p-3" title={l === "Bounty" ? COPY.bountyRule : undefined}><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>
+              <div key={l} className="terminal flex min-h-28 flex-col justify-between p-4" title={l === "Bounty" ? COPY.bountyRule : undefined}><div className="num text-4xl leading-none">{v ?? "-"}</div><div className="mt-3 text-xs uppercase tracking-wider text-slate">{l}</div></div>
             ))}
           </div>
           <NextStep crews={m?.crews.length ?? 0} history={H} />
@@ -104,7 +126,6 @@ export default function CaptainPage() {
                 </tr>))}</tbody>
             </table>
           )}
-          {m?.crews.length === 0 && <p className="mt-3 text-slate">No crew yet. <Link className="underline" href="/crew/new">Build one</Link>.</p>}
         </section>
         <section aria-labelledby="ens" className="panel h-fit p-5">
           <h2 id="ens" className="headline text-3xl">ENS identity <span className="text-sm text-slate">(optional)</span></h2>
@@ -113,11 +134,12 @@ export default function CaptainPage() {
             <li>
               <b>1. Wallet</b>{" "}
               {m?.wallet_address ? <span className="num text-slate" title={m.wallet_address}>connected: {short(m.wallet_address)}</span>
-                : auth.wallet ? <span className="text-slate">{COPY.walletCreating}</span> : <span className="text-slate">{COPY.walletMissing}</span>}
-              {!m?.wallet_address && (auth.linkWallet
+                : auth.wallet ? <span className="text-slate" role="status">{tries >= 10 ? "Still waiting for your wallet to sync." : COPY.walletCreating}</span> : <span className="text-slate">{COPY.walletMissing}</span>}
+              {auth.wallet && !m?.wallet_address && tries >= 10 && <div><button className="btn btn-ghost mt-2 !py-1" onClick={() => { setTries(0); void me.refresh(); }}>Check again</button></div>}
+              {!m?.wallet_address && !auth.wallet && (auth.linkWallet
                 ? <div><button className="btn btn-primary mt-2" onClick={auth.linkWallet}>Connect wallet</button></div>
                 : <p className="mt-1 text-slate">Wallet linking is available with a real login.</p>)}
-              {auth.linkResult && !m?.wallet_address && <p className="mt-1" role="status">{auth.linkResult.message}</p>}
+              {auth.linkResult && !auth.linkResult.ok && !m?.wallet_address && <p className="mt-1" role="status">{auth.linkResult.message}</p>}
             </li>
             <li className={m?.wallet_address ? "" : "opacity-50"}>
               <b>2. Name and link</b>
@@ -130,6 +152,34 @@ export default function CaptainPage() {
             </li>
           </ol>
           {msg && <p className="mt-2 text-sm" role="status">{msg}</p>}
+        </section>
+      </div>
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="crews">
+          <h2 id="crews" className="headline text-4xl">Your crews</h2>
+          {(m?.crews.length ?? 0) === 0 ? <p className="mt-2 text-slate">No crew yet. <Link className="underline" href="/crew/new">Build one</Link> to start battling.</p> : (
+            <ul className="mt-3 grid gap-4">{m!.crews.map((c) => { const x = sideOf(c.emblem).toLowerCase(); return (
+              <li key={c.id} className="panel flex items-center gap-4 p-4">
+                <CrewEmblem side={sideOf(c.emblem)} className="h-16 w-16 shrink-0" label={c.name} />
+                <div className="min-w-0 flex-1"><div className="headline text-2xl">{c.name}</div>
+                  <div className="num truncate text-xs text-slate">{c.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.grandline.eth</div></div>
+                <div className="flex gap-1" aria-hidden>{["navigator", "trader", "riskmaster"].map((r) => <img key={r} src={`/brand/art/portrait-${r}-${x}.jpg`} alt="" className="h-14 w-11 border-2 border-ink object-cover" />)}</div>
+              </li>); })}</ul>)}
+          <div className="mt-4 flex flex-wrap gap-3"><Link className="btn btn-primary !py-1 text-sm" href="/crew/new">Build a crew</Link><Link className="btn btn-ghost !py-1 text-sm" href="/lobby">Join or create a battle</Link></div>
+        </section>
+        <section aria-labelledby="ach">
+          <h2 id="ach" className="headline text-4xl">Achievements</h2>
+          <ul className="mt-3 grid grid-cols-2 gap-3">
+            {([["First crew", (m?.crews.length ?? 0) > 0, "Build a crew"], ["First battle", (prof.data?.record.battles ?? 0) > 0, "Finish a battle"],
+              ["First win", (prof.data?.record.wins ?? 0) > 0, "Win a battle"], ["Wallet linked", !!m?.wallet_address, "Connect a wallet"],
+              ["ENS linked", !!m?.ens_name, "Link a .eth name"], ["Bounty earned", bounty > 0, "Win a bounty"]] as const).map(([l, got, hint]) => (
+              <li key={l} className={`terminal flex items-center gap-3 p-3 ${got ? "" : "opacity-60"}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 ${got ? "border-crimson bg-crimson text-paper" : "border-slate text-slate"}`} aria-hidden>{got ? "✓" : "·"}</span>
+                <span><b className="font-ui">{l}</b><span className="block text-xs text-slate">{got ? "Unlocked" : hint}</span></span>
+              </li>))}
+          </ul>
+          <div className="panel mt-4 p-4 text-sm"><b className="headline text-xl">How bounty works</b><p className="mt-1 text-slate">{COPY.bountyRule}</p></div>
         </section>
       </div>
     </div>

@@ -36,7 +36,7 @@ export type AgentStatus = { role: "navigator" | "trader" | "riskmaster"; status:
 export type CrewResult = { crew_id: string; start_nav: number; final_nav: number; net_return_pct: number; max_drawdown_bps: number; trades: number; win_rate: number | null; rejected: number; risk_violations: number; gas_and_fees_paid: number; halted?: boolean };
 export type Leaderboard = { status: BattleStatus; winner: string | null; ranking: { crew_id: string; nav: number | null; net_return_pct: number | null; max_drawdown_bps: number }[]; result: { winner: string | null; valuation_time: string; valuation_prices: Record<string, number>; crews: Record<string, CrewResult> } | null };
 export type Economy = { revenue_tinybar: string; cost_tinybar: string; net_tinybar: string; entries: { agent: string; direction: "REVENUE" | "COST"; amount_tinybar: string; hashscan_url: string | null; purpose: string }[] };
-export type Me = { id: number; wallet_address: string | null; ens_name: string | null; display_name: string | null; crews: { id: string; name: string; emblem: string | null }[] };
+export type Me = { id: number; wallet_address: string | null; ens_name: string | null; display_name: string | null; avatar?: string | null; crews: { id: string; name: string; emblem: string | null }[] };
 
 // ---- action feed and transactions (GET /battles/{id}/events, /transactions) ----
 export type EvidenceClass = "offchain_agent" | "application" | "onchain";

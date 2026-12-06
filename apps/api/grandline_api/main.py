@@ -53,6 +53,14 @@ class EnsClaim(BaseModel):
     name: str
 
 
+# Captain pictures: the six painted characters and the two crew emblems (files live in apps/web/public/brand).
+AVATARS = {f"{r}-{x}" for r in ("navigator", "trader", "riskmaster") for x in ("a", "b")} | {"crew-a", "crew-b"}
+
+
+class AvatarChoice(BaseModel):
+    avatar: str
+
+
 class RegisterCrew(BaseModel):
     crew_id: str
 
@@ -484,6 +492,14 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         s.set(f"user:{user['id']}", user)
         return {"ens_name": user["ens_name"], "wallet_address": user["wallet_address"]}
 
+    @app.post("/captains/me/avatar")
+    def set_avatar(body: AvatarChoice, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        if body.avatar not in AVATARS:
+            raise HTTPException(422, "unknown avatar")
+        user["avatar"] = body.avatar
+        s.set(f"user:{user['id']}", user)
+        return {"avatar": user["avatar"]}
+
     @app.get("/ens/agents/{name}")
     def ens_agent(name: str):
         try:
@@ -516,7 +532,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     def me(s: Store = Depends(get_store), user: dict = Depends(current_user)):
         crews = [s.get(f"crew:{cid}") for cid in s.lrange(f"captain_crews:{user['id']}")]
         return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
-                "display_name": user["display_name"],
+                "display_name": user["display_name"], "avatar": user.get("avatar"),
                 "crews": [{"id": c["id"], "name": c["crew_name"], "emblem": c["emblem"]} for c in crews]}
 
     # ---------- captains ----------
@@ -536,7 +552,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         best = max((b["result"]["crews"][c]["net_return_pct"] for b in done for c in b["result"]["crews"] if c in ids),
                    default=None)
         return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
-                "display_name": user["display_name"], "crews": [{"id": c["id"], "crew_name": c["crew_name"]} for c in crews],
+                "display_name": user["display_name"], "avatar": user.get("avatar"),
+                "crews": [{"id": c["id"], "crew_name": c["crew_name"]} for c in crews],
                 "record": {"battles": len(done), "wins": sum(1 for b in done if b["winner_crew_id"] in ids),
                            "best_net_return_pct": best}}
 

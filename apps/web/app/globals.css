@@ -354,6 +354,7 @@ nav[aria-label="Main"] a:hover { background-size: 100% 2px; }
 .gl-stat__src { margin-top: .35rem; font: inherit; font-size: .72rem; cursor: pointer; color: var(--gl-line); text-align: left; width: fit-content; }
 @media (max-width: 900px) { .gl-stats { grid-template-columns: repeat(2, 1fr); } }
 
+.btn-primary, a.btn-primary { color: #fff; }
 /* Battle overview cards */
 .gl-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
 .gl-card { display: flex; flex-direction: column; background: var(--gl-panel-dark); border: 1px solid var(--gl-muted-ink); }
