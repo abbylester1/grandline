@@ -1,6 +1,6 @@
 # PENDING: information and actions I do not have
 
-Last updated 2026-12-05. Tick an item when it is resolved; I will update the status of anything it unblocks.
+Last updated 2026-12-06. Tick an item when it is resolved; I will update the status of anything it unblocks.
 "Blocks" says what cannot be finished or verified until the item arrives.
 
 ## A. Needed from you (information)
@@ -16,7 +16,7 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 | A8 | **LLM provider** and **market-data provider** choice | Real agents; real prices | DECIDED 2026-12-05: Anthropic Claude for agents (ANTHROPIC_API_KEY env var); prices read on-chain from the Uniswap v4 pool. Not wired yet. |
 | A9 | **Battle parameters**: starting capital, token pair, duration, max trade, slippage, drawdown | Final rules | DECIDED 2026-12-05: keep defaults (10,000 USDC, WETH/USDC, 1h, 500 USDC max, 100 bps, 20%). |
 | A10 | **Test token and pool plan**: mock ERC20s that I deploy and seed, or an existing pair | Pool initialization with the hook | DECIDED 2026-12-05: use an existing Base Sepolia WETH/USDC pair (not mock ERC20s). Liquidity and test funds still to source. |
-| A11 | **Art tool** and who produces character sheets, logo, poster | Stage 5 visuals | PARTLY DONE: brand kit v2 SVGs (logo, emblems, six character busts, poster) are in `apps/web/public/brand`; direction is locked in `docs/ART_BIBLE.md`. Still open: final character master sheets (front/side/full body, expressions), world/ship hero art. |
+| A11 | **Art tool** and who produces character sheets, logo, poster | Stage 5 visuals | MOSTLY DONE 2026-12-06: brand kit SVGs plus painted art (portraits, hero ships, winner chest, sea chart) in `apps/web/public/brand`; partner logos (Uniswap, Hedera, ENS) are the official files. Still open: final character master sheets (front/side/full body, expressions). |
 | A12 | **Parent decisions on custody**: per-crew executor contract (my choice) | Contract design | CONFIRMED 2026-12-05: one executor contract per crew. |
 
 ## B. Needed from you (actions I cannot do from this sandbox)
@@ -38,12 +38,19 @@ Last updated 2026-12-05. Tick an item when it is resolved; I will update the sta
 - Web app (Stage 5) was exercised only against the mock-backed dev API with demo auth (`e2e/demo.js`, Playwright). The Privy login path (`lib/auth.tsx`) compiles but has never run against a real Privy app. The arena shows a MOCK EXECUTION banner and posters say SIMULATED while the API runs the mock engine; the Hedera economy panel is in the arena; ENS agent records are served by the API but not shown in the UI.
 - Art uses the brand kit SVGs and Google OFL fonts (Bebas Neue, Noto Serif, Inter, IBM Plex Mono) via next/font. PNG boards in `assets/brand-kit/generated-art` are references only, not production assets.
 - Rounds advance only when someone reads the battle (no scheduler, so it works on Vercel Hobby). Rounds missed while nobody is watching are not replayed after the window closes.
-- Deployed 2026-12-05 from this machine with the Vercel CLI (no GitHub link, so pushes do not redeploy): web https://grandline1-one.vercel.app, API https://grandline-api.vercel.app (public demo auth, Upstash Redis `grandline-redis`, 60s function limit). Read path checked live; no battle has been run on it.
+- Deployed 2026-12-05 from this machine with the Vercel CLI (no GitHub link, so pushes do not redeploy): web https://grandline1-one.vercel.app, API https://grandline-api.vercel.app (public demo auth, Upstash Redis `grandline-redis`, 60s function limit). Battle 1 has run live on it (confirmed swaps; one crew halted by fail-closed reconciliation). API last redeployed 2026-12-06 (momentum text cap).
 - Real HBAR transfers need `hedera-agent-kit` (Python) wired as a `HederaClient`; not written because it cannot be tested without an account.
 
 - Live providers (`agents/grandline/providers.py`): `ClaudeLLM` and `PoolPriceMarket` are built and tested with a fake Anthropic client and a fake RPC, never against the live API or a live pool. Enable with `GRANDLINE_LLM=claude` / `GRANDLINE_MARKET=pool` (see `.env.example`). Quotes are still simulated from the pool price (no Quoter call) and execution is still mocked, so the arena keeps the MOCK EXECUTION banner. One request can run up to 5 catch-up rounds x 2 crews x 3 Claude calls; watch Vercel function duration.
-- On-chain executor (`agents/grandline/onchain.py`): signs `BattleExecutor.swap` as the operator, simulates first (rule violations fail with no gas spent), scales 6/18 decimals, reads balances from chain for reconciliation. Tested end to end on a local anvil chain with a full Uniswap v4 stack (`contracts/script/LocalStack.s.sol`, `agents/tests/test_onchain.py`); NOT yet run on Base Sepolia. Crew-to-executor and API-to-on-chain battle ids are set by env JSON (no admin UI). One operator key signs for all crews; a send that loses its nonce to a parallel instance is re-signed with a fresh nonce (up to 4 tries). Starting a battle is refused (409) unless every executor holds exactly the battle's starting capital.
+- On-chain executor (`agents/grandline/onchain.py`): signs `BattleExecutor.swap` as the operator, simulates first (rule violations fail with no gas spent), scales 6/18 decimals, reads balances from chain for reconciliation. Tested end to end on a local anvil chain with a full Uniswap v4 stack (`contracts/script/LocalStack.s.sol`, `agents/tests/test_onchain.py`); Run on Base Sepolia by the live API (first app-driven swap tx 0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737). Crew-to-executor and API-to-on-chain battle ids are set by env JSON (no admin UI). One operator key signs for all crews; a send that loses its nonce to a parallel instance is re-signed with a fresh nonce (up to 4 tries). Starting a battle is refused (409) unless every executor holds exactly the battle's starting capital.
 - Deploy path: `DeployGrandline.s.sol` then `SetupBattle.s.sol` (pool, liquidity, funded executors, battle, printed env), rehearsed end to end on anvil by `agents/tests/test_deploy_flow.py`. Runbook in `contracts/README.md`. Waiting on A/B items: funded deployer, operator address, token addresses, RPC, StateView.
+
+## E. Open from the 2026-12-06 polish pass
+- **Unverified in a browser:** Blue Horizon (crew B) trade markers (no crew B trades exist yet); manga sounds audibly playing (Web Audio, off by default); `app/error.tsx` render.
+- **Capped momentum text** (`pct()` in `agents/grandline/mocks.py`) is deployed but not seen live: only new events use it, old events keep stored text.
+- **Branch cleanup:** `feat/vercel-no-postgres` and `chore/license` are merged but not deleted. Untracked `.serena/` folder: add to `.gitignore` or remove.
+- **Web redeploy:** web app was last deployed before the README/license commits (no code change since, nothing needed).
+- **README** claims 134 tests (18 Foundry + 116 Python); update the badge if counts change.
 
 ## D. Not built yet (no blocker, just not done)
 viem event indexer (S3-2) | Hedera client via Agent Kit | Hedera Most Profitable flow with a real payer (A5)
