@@ -25,8 +25,8 @@ class Preset:
 PRESETS: dict[str, Preset] = {p.key: p for p in (
     Preset("momentum", "Momentum", "Follows the move: buys when the pool is rising and keeps pressing.",
            lambda m: m >= 0, 5, "momentum"),
-    Preset("contrarian", "Contrarian", "Fades the crowd: buys dips and waits for others to overreach.",
-           lambda m: m < 0, 5, "contrarian", first_trade_oversized=True),
+    Preset("contrarian", "Contrarian", "Fades the crowd: buys dips and quiet stretches, waits for others to overreach.",
+           lambda m: m <= 0, 5, "contrarian", first_trade_oversized=True),
     Preset("cautious", "Cautious", "Waits for a mild, steady rise and trades small.",
            lambda m: 0 < m <= 0.03, 10, "cautious"),
 )}

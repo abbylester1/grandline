@@ -70,6 +70,8 @@ class Battle:
         self.mismatches: list[Mismatch] = []
         self.result: BattleResult | None = None
         self.round = 0
+        # Prices frozen when the trading window closes: settlement values both crews here, not at whenever settle() is called.
+        self.close_prices: dict | None = None
 
     # ---- lifecycle ----
     def register_crew(self, crew_id: str, runner: CrewRunner, onchain_balances: Callable[[], dict[str, int]]) -> None:
@@ -111,6 +113,8 @@ class Battle:
             raise BattleError(f"cannot end from {self.status.value}")
         if self.clock() < self.rules.end_time:
             raise BattleError("trading window has not elapsed")
+        snap = self.market.snapshot(sorted(self.rules.allowed_tokens))
+        self.close_prices = {"prices": dict(snap.prices), "timestamp": snap.timestamp.isoformat()}
         self.status = BattleStatus.SETTLING
 
     def settle(self) -> BattleResult:
@@ -123,7 +127,7 @@ class Battle:
         # token), and its result carries halted=True so the arena can say so.
         mismatched = {m.crew_id for m in self.mismatches}
 
-        snap = self.market.snapshot(sorted(self.rules.allowed_tokens))
+        snap = self._valuation_snapshot()
         results: dict[str, CrewResult] = {}
         for cid, c in self.crews.items():
             st = c.runner.state()
@@ -135,7 +139,7 @@ class Battle:
                 p = p.model_copy(update={"balances": {t: min(p.balances.get(t, 0), chain.get(t, 0))
                                                       for t in set(p.balances) | set(chain)}})
             final_nav = mark_to_market(p.balances, snap.prices, st.get("gas_paid", 0.0))
-            c.snapshots.append(self._snap_row(cid, st["round"] + 1, snap.timestamp, final_nav, p.start_nav, p.peak_nav))
+            c.snapshots.append(self._snap_row(cid, self.round + 1, snap.timestamp, final_nav, p.start_nav, p.peak_nav))
             results[cid] = self._crew_result(cid, c, st, p, final_nav)
             results[cid].halted = cid in mismatched or bool(st.get("halted"))
         self.result = BattleResult(self.rules.battle_id, self._winner(results), results, snap.prices, snap.timestamp)
@@ -145,7 +149,7 @@ class Battle:
     # ---- persistence (serverless: the battle is rebuilt and reloaded on every request) ----
     def dump(self) -> dict:
         """JSON-safe battle state. Providers are saved separately (see the API's engine module)."""
-        return {"status": self.status.value, "round": self.round,
+        return {"status": self.status.value, "round": self.round, "close_prices": self.close_prices,
                 "mismatches": [vars(m) | {"internal": str(m.internal), "onchain": str(m.onchain)} for m in self.mismatches],
                 "crews": {cid: {"state": c.runner.state(), "snapshots": list(c.snapshots)} for cid, c in self.crews.items()}}
 
@@ -154,11 +158,42 @@ class Battle:
         if set(d["crews"]) != set(self.crews):
             raise BattleError("saved battle has different crews")
         self.status, self.round = BattleStatus(d["status"]), d["round"]
+        self.close_prices = d.get("close_prices")
         self.mismatches = [Mismatch(m["crew_id"], m["token"], int(m["internal"]), int(m["onchain"])) for m in d["mismatches"]]
         for cid, c in d["crews"].items():
             self.crews[cid].snapshots = list(c["snapshots"])
             if c["state"].get("round", 0) > 0 or c["state"].get("events"):
                 self.crews[cid].runner.restore(c["state"])
+
+    def _valuation_snapshot(self):
+        """The prices frozen at window close; falls back to live prices only for battles saved before this existed."""
+        if not self.close_prices:
+            return self.market.snapshot(sorted(self.rules.allowed_tokens))
+        from types import SimpleNamespace
+        return SimpleNamespace(prices=dict(self.close_prices["prices"]),
+                               timestamp=datetime.fromisoformat(self.close_prices["timestamp"]))
+
+    def resync(self, crew_id: str) -> None:
+        """Operator recovery for a halted crew: rebase its books to the chain's balances and let it trade again.
+        The chain is the source of truth for scoring anyway, so this only lets the books catch up with it."""
+        if self.status != BattleStatus.ACTIVE:
+            raise BattleError(f"cannot resync in status {self.status.value}")
+        c = self.crews.get(crew_id)
+        if c is None:
+            raise BattleError("unknown crew")
+        st = c.runner.state()
+        if not st.get("halted"):
+            raise BattleError("crew is not halted")
+        chain = c.balances()
+        p = Portfolio.model_validate(st["portfolio"])
+        prices = (st.get("market") or {}).get("prices") or self.market.snapshot(sorted(self.rules.allowed_tokens)).prices
+        nav = mark_to_market(chain, prices, st.get("gas_paid", 0.0))
+        p = p.model_copy(update={"balances": dict(chain), "nav": nav, "peak_nav": max(p.peak_nav, nav)})
+        c.runner.graph.update_state(c.runner.config, {
+            "halted": False, "error": None, "round": self.round, "portfolio": p.model_dump(mode="json"),
+            "events": [{"round": self.round, "crew_id": crew_id, "type": "RESYNCED",
+                        "reason": "books rebased to on-chain balances by the battle creator"}]})
+        self.mismatches = [m for m in self.mismatches if m.crew_id != crew_id]
 
     # ---- accounting ----
     def snapshots(self, crew_id: str) -> list[dict]:
@@ -194,7 +229,7 @@ class Battle:
     def _snapshot(self, cid: str, st: dict) -> None:
         p = Portfolio.model_validate(st["portfolio"])
         ts = datetime.fromisoformat((st.get("market") or {}).get("timestamp", self.clock().isoformat()).replace("Z", "+00:00"))
-        self.crews[cid].snapshots.append(self._snap_row(cid, st["round"], ts, p.nav, p.start_nav, p.peak_nav))
+        self.crews[cid].snapshots.append(self._snap_row(cid, self.round, ts, p.nav, p.start_nav, p.peak_nav))
 
     def _reconcile(self, cid: str, st: dict) -> None:
         internal = Portfolio.model_validate(st["portfolio"]).balances

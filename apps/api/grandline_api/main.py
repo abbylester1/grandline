@@ -72,7 +72,7 @@ def utcnow() -> datetime:
 def create_app(verifier: TokenVerifier, store: Store | None = None, factory: EngineFactory | None = None,
                ens: EnsReader | None = None, clock: Callable[[], datetime] = utcnow,
                cors_origins: list[str] | None = None, round_interval_seconds: int | None = None,
-               max_catchup_rounds: int = 5) -> FastAPI:
+               max_catchup_rounds: int = 5, settle_grace_seconds: int = 600) -> FastAPI:
     """`round_interval_seconds`: when set, reading a battle first runs any rounds that are due (one per interval
     since start). This replaces a scheduler, which Vercel's Hobby plan cannot run more than once a day."""
     app = FastAPI(title="GRANDLINE API")
@@ -182,8 +182,55 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         now = min(app.state.clock(), end - timedelta(microseconds=1))
         return max(0, int((now - start).total_seconds() // round_interval_seconds) - done)
 
+    def close_window(s: Store, row: dict, eng: Battle) -> None:
+        """Trading closed: freeze the valuation prices and move to SETTLING."""
+        eng.end()
+        save_engine(s, row, eng)
+        row["status"] = "SETTLING"
+        s.rpush(f"battle_events:{FEED}:{row['id']}", lifecycle(row["id"], "battle_settling", "Trading closed; settling", app.state.clock()))
+        s.set(f"battle:{row['id']}", row)
+
+    def finish(s: Store, row: dict, eng: Battle) -> dict:
+        res = eng.settle()
+        save_engine(s, row, eng)
+        row["status"], row["winner_crew_id"] = "COMPLETED", res.winner
+        row["result"] = {"winner": res.winner, "valuation_prices": res.valuation_prices,
+                         "valuation_time": res.valuation_time.isoformat(),
+                         "crews": {k: {**vars(v), "final_balances": {t: str(b) for t, b in v.final_balances.items()}}
+                                   for k, v in res.crews.items()}}
+        for bc in row["crews"]:
+            bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
+        s.rpush(f"battle_events:{FEED}:{row['id']}", lifecycle(row["id"], "battle_completed", "Final valuation done; winner decided",
+                                                        app.state.clock(), {"winner": res.winner}))
+        s.set(f"battle:{row['id']}", row)
+        return row["result"]
+
+    def settle_overdue(s: Store, row: dict) -> None:
+        """A battle must not hang on its creator: close the window when it ends, settle after a grace period."""
+        now, end = app.state.clock(), datetime.fromisoformat(row["end_time"])
+        if row["status"] == "ACTIVE" and now >= end:
+            stage = "close"
+        elif row["status"] == "SETTLING" and now >= end + timedelta(seconds=settle_grace_seconds):
+            stage = "settle"
+        else:
+            return
+        with battle_lock(s, row["id"], wait=False) as got:
+            if not got:
+                return
+            row.update(s.get(f"battle:{row['id']}") or row)  # another request may have moved it on already
+            try:
+                eng = open_engine(s, row)
+                if stage == "close" and row["status"] == "ACTIVE":
+                    close_window(s, row, eng)
+                elif row["status"] == "SETTLING":
+                    finish(s, row, eng)
+            except (BattleError, HTTPException):
+                pass  # not ready or blocked: the creator can still act, and the next read tries again
+
     def advance(s: Store, row: dict) -> None:
         """Lazy scheduler: run rounds that are due. Never blocks a read; another request may already be advancing."""
+        if row.get("end_time") and row["status"] in ("ACTIVE", "SETTLING"):
+            settle_overdue(s, row)
         if not round_interval_seconds or row["status"] != "ACTIVE" or app.state.clock() >= datetime.fromisoformat(row["end_time"]):
             return
         d = saved_engine(s, row["id"])
@@ -346,14 +393,24 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             require_creator(row, user)
             eng = open_engine(s, row)
             try:
-                eng.end()
+                close_window(s, row, eng)
+            except BattleError as exc:
+                raise HTTPException(409, str(exc))
+        return {"id": battle_id, "status": row["status"]}
+
+    @app.post("/battles/{battle_id}/crews/{crew_id}/resync")
+    def resync_crew(battle_id: int, crew_id: str, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        """Un-halt a crew whose books drifted from the chain: rebase them to the on-chain balances."""
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            eng = open_engine(s, row)
+            try:
+                eng.resync(crew_id)
             except BattleError as exc:
                 raise HTTPException(409, str(exc))
             save_engine(s, row, eng)
-            row["status"] = "SETTLING"
-            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_settling", "Trading closed; settling", app.state.clock()))
-            s.set(f"battle:{battle_id}", row)
-        return {"id": battle_id, "status": row["status"]}
+        return {"id": battle_id, "crew_id": crew_id, "resynced": True}
 
     @app.post("/battles/{battle_id}/settle")
     def settle_battle(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
@@ -362,24 +419,12 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             require_creator(row, user)
             eng = open_engine(s, row)
             try:
-                res = eng.settle()
+                return finish(s, row, eng)
             except SettlementBlocked as exc:
                 save_engine(s, row, eng)  # keep the HALTED state the failed reconciliation recorded
                 raise HTTPException(409, f"settlement blocked: {exc}")
             except BattleError as exc:
                 raise HTTPException(409, str(exc))
-            save_engine(s, row, eng)
-            row["status"], row["winner_crew_id"] = "COMPLETED", res.winner
-            row["result"] = {"winner": res.winner, "valuation_prices": res.valuation_prices,
-                             "valuation_time": res.valuation_time.isoformat(),
-                             "crews": {k: {**vars(v), "final_balances": {t: str(b) for t, b in v.final_balances.items()}}
-                                       for k, v in res.crews.items()}}
-            for bc in row["crews"]:
-                bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
-            s.rpush(f"battle_events:{FEED}:{battle_id}", lifecycle(battle_id, "battle_completed", "Final valuation done; winner decided",
-                                                            app.state.clock(), {"winner": res.winner}))
-            s.set(f"battle:{battle_id}", row)
-        return row["result"]
 
     def crew_detail(s: Store, crew_id: str) -> dict:
         c = s.get(f"crew:{crew_id}")

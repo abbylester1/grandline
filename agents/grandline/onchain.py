@@ -148,7 +148,10 @@ class OnchainExecutor:
 
         # From here on, failures raise: the graph halts the crew until balances are reconciled on-chain.
         tx_hash = self._send(data, gas)
-        receipt = self._wait(tx_hash)
+        try:
+            receipt = self._wait(tx_hash)
+        except TimeoutError:  # slow block, not a lost swap: look once more before the crew is halted over an unknown outcome
+            receipt = self._wait(tx_hash)
         if int(receipt["status"], 16) != 1:
             return ExecutionResult(status=ExecutionStatus.FAILED, tx_hash=tx_hash, error="transaction reverted", **base)
 

@@ -40,14 +40,10 @@ export function useEventFeed(battleId: string, ms = 2500) {
 /** Battle phase from the API's authoritative status and times (spec §2). The API has no pause or cancel state. */
 export type Phase = "LOBBY" | "COUNTDOWN" | "BATTLE_ACTIVE" | "BATTLE_SETTLING" | "BATTLE_COMPLETED";
 export function phaseOf(b: Battle): Phase {
-  if (b.status === "COMPLETED") return "BATTLE_COMPLETED";
-  if (b.status === "SETTLING") return "BATTLE_SETTLING";
-  if (b.status === "ACTIVE") {
-    // Trading window over but nobody has called End yet: rounds no longer run, so say settling.
-    if (b.end_time && new Date(b.server_time) >= new Date(b.end_time)) return "BATTLE_SETTLING";
-    return "BATTLE_ACTIVE";
-  }
-  return "LOBBY";
+  // One source of truth: arenaState decides, so the page, banners and badges can never disagree.
+  const key = arenaState(b).key;
+  return key === "complete" ? "BATTLE_COMPLETED" : key === "settling" || key === "window_over" ? "BATTLE_SETTLING"
+    : key === "live" ? "BATTLE_ACTIVE" : "LOBBY";
 }
 
 /** The one state every arena banner, badge and control reads. Times use the API's server_time, never the browser clock. */
@@ -145,7 +141,7 @@ export const STAGE: Record<Stage, { label: string; agent: "navigator" | "trader"
 export const EVENT_LABEL: Record<string, string> = {
   signal_detected: "Signal identified", no_trade: "No trade", agent_error: "Agent error", trade_proposed: "Move proposed",
   trade_approved: "Approved", trade_rejected: "Rejected", execution_failed: "Failed before submission",
-  transaction_submitted: "Transaction submitted", portfolio_reconciled: "Portfolio reconciled", crew_halted: "Crew halted",
+  transaction_submitted: "Transaction submitted", portfolio_reconciled: "Portfolio reconciled", crew_halted: "Crew halted", crew_resynced: "Books resynced",
   battle_started: "Battle started", battle_settling: "Trading closed", battle_completed: "Battle completed",
 };
 export const EVIDENCE_LABEL = { offchain_agent: "Agent (off-chain)", application: "Application", onchain: "On-chain" } as const;

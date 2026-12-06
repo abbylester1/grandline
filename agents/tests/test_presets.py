@@ -20,6 +20,7 @@ def size(key, balance=1000, cap=300, calls=1):
 def test_each_preset_enters_on_its_own_condition():
     assert nav("momentum", 0.01)["signal"] == "BUY" and nav("momentum", -0.01)["signal"] == "HOLD"
     assert nav("contrarian", -0.01)["signal"] == "BUY" and nav("contrarian", 0.01)["signal"] == "HOLD"
+    assert nav("contrarian", 0.0)["signal"] == "BUY"  # a flat pool is a quiet stretch, not a reason to sit out a whole battle
     assert nav("cautious", 0.01)["signal"] == "BUY"
     assert nav("cautious", 0.08)["signal"] == "HOLD" and nav("cautious", -0.01)["signal"] == "HOLD"
 
