@@ -1,9 +1,9 @@
-"""Create one new testnet account, funded from the agent account, for the demo's provider or rehearsal-payer role.
+"""Create one new testnet account, funded from the agent account, for the demo's provider or rehearsal-counterparty role.
 
 Reads HEDERA_AGENT_ID, HEDERA_AGENT_KEY and HEDERA_KEY_TYPE from the environment. The new account's key is appended to
 `.env` (owner-only file) as HEDERA_<ROLE>_ID / HEDERA_<ROLE>_KEY; only the account id is printed. Once per role:
   python -m grandline_hedera.create_account [--role provider|payer] [--hbar 10] [--env .env]
-A payer made this way is YOUR account: use it to rehearse only, it is not outside revenue.
+A counterparty made this way is YOUR account: use it to rehearse only, it is not outside revenue.
 """
 from __future__ import annotations
 

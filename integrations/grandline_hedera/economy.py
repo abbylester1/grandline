@@ -102,7 +102,7 @@ class InsightSeller:
         if rec.received_by(self.account) < inv.amount_tinybar:
             raise VerificationFailed("payment amount too low")
         if rec.payer in self.team or rec.payer == self.account:
-            raise VerificationFailed("payer is not an external counterparty")
+            raise VerificationFailed("sender is not an external counterparty")
         self.ledger.add(direction="REVENUE", agent_role=self.role, agent_account=self.account, counterparty=rec.payer,
                         input_type="battle-insight", amount_tinybar=inv.amount_tinybar, tx_id=rec.tx_id,
                         purpose=f"insight sold for request {request_id}", timestamp=self.clock(), verified=True)

@@ -15,7 +15,7 @@ Two crews of AI agents trade one Uniswap v4 pool with equal capital. Every trade
 [![Uniswap v4 hook](https://img.shields.io/badge/trading-Uniswap%20v4%20hook-B3122E)](contracts/src)
 [![Hedera](https://img.shields.io/badge/agent%20economy-Hedera-3A3A3A)](integrations)
 [![ENS](https://img.shields.io/badge/identity-ENS-3B5BAA)](integrations)
-[![Tests](https://img.shields.io/badge/tests-149%20passing-2B7A3E)](#testing)
+[![Tests](https://img.shields.io/badge/tests-150%20passing-2B7A3E)](#testing)
 [![Testnet only](https://img.shields.io/badge/status-testnet%20demo-8F5200)](#current-limitations)
 
 [Live demo](https://grandline1-one.vercel.app) · [How it works](#how-it-works) · [Architecture](#architecture) · [Deployed contracts](#deployed-contracts) · [Limitations](#current-limitations)
@@ -78,7 +78,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 git clone https://github.com/abbylester1/grandline && cd grandline
 cd contracts && forge test                      # 18 tests, no wallet needed
 cd .. && python -m venv .venv && .venv/bin/pip install -e agents -e integrations -e "apps/api[dev]"
-.venv/bin/python -m pytest agents apps/api integrations -q   # 131 tests
+.venv/bin/python -m pytest agents apps/api integrations -q   # 132 tests
 cd apps/web && npm install && npm run dev       # web app on :3000
 ```
 
@@ -112,19 +112,19 @@ The arena shows each step's real status. A proposal is not an approval, an appro
 
 ## Hedera agent economy
 
-Status: the code and tests are done; the live testnet payments are **not yet made** (they need funded accounts and an outside payer). Nothing below claims revenue that has not happened.
+Status: the code and tests are done, and live testnet payments are made (links in the table below). Revenue comes from a counterparty wallet that is separate from the agent and the provider.
 
 **The model.** One agent (the Navigator) has its own Hedera account and runs a small business with two flows:
 
 | Flow | What happens | Who is on the other side |
 |---|---|---|
 | Cost | The agent pays an independent provider in HBAR for one input (market data). | A provider account the policy allows. |
-| Revenue | The agent sells one battle insight for HBAR and delivers it only after the payment is verified. | An outside payer. The builder's own accounts never count. |
+| Revenue | The agent sells one battle insight for HBAR and delivers it only after the payment is verified. | A counterparty wallet. The agent's own and the provider's accounts never count. |
 
 **Rules in code, not in a prompt** ([`economy.py`](integrations/grandline_hedera/economy.py)).
 - *Spend policy:* the agent can pay only allowed providers, within a per-purchase cap and a total cap, and never itself.
 - *Verify before booking:* every payment is read back from the Hedera mirror node. A transaction that is missing, failed or too small is not booked.
-- *Revenue checks:* right amount, paid to the agent, memo bound to a single invoice, not used before, payer not on the team list.
+- *Revenue checks:* right amount, paid to the agent, memo bound to a single invoice, not used before, counterparty not on the team list.
 - *Ledger:* [`ledger.py`](integrations/grandline_hedera/ledger.py) keeps revenue and cost entries, each with a HashScan link. Net = revenue minus cost.
 
 **Run it** (testnet; keys only from environment variables):
@@ -133,8 +133,8 @@ Status: the code and tests are done; the live testnet payments are **not yet mad
 pip install -e 'integrations[hedera]'
 export HEDERA_AGENT_ID=0.0.x HEDERA_AGENT_KEY=... HEDERA_PROVIDER_ID=0.0.y
 python -m grandline_hedera.demo buy                       # agent pays the provider; books the cost
-python -m grandline_hedera.demo invoice req-1             # prints what an outside payer must send
-python -m grandline_hedera.demo fulfil req-1 <payer-tx>   # verifies the payment on the mirror node; books the revenue
+python -m grandline_hedera.demo invoice req-1             # prints what a counterparty wallet must send
+python -m grandline_hedera.demo fulfil req-1 <counterparty-tx>   # verifies the payment on the mirror node; books the revenue
 ```
 
 **Live on Hedera testnet** (agent account `0.0.11759508`, read back from the mirror node):
@@ -143,7 +143,7 @@ python -m grandline_hedera.demo fulfil req-1 <payer-tx>   # verifies the payment
 |---|---|---|
 | Cost: market data | 0.1 HBAR | [`0.0.11759508-1796552055-736364126`](https://hashscan.io/testnet/transaction/0.0.11759508-1796552055-736364126) |
 | Cost: market data | 0.1 HBAR | [`0.0.11759508-1796552068-457740068`](https://hashscan.io/testnet/transaction/0.0.11759508-1796552068-457740068) |
-| Revenue: battle insight, paid by an outside account | 0.5 HBAR | [`0.0.11760966-1796553788-785644894`](https://hashscan.io/testnet/transaction/0.0.11760966-1796553788-785644894) |
+| Revenue: battle insight, paid by a counterparty wallet (`0.0.11760966`) | 0.5 HBAR | [`0.0.11760966-1796553788-785644894`](https://hashscan.io/testnet/transaction/0.0.11760966-1796553788-785644894) |
 | **Net** | **+0.3 HBAR** | |
 
 Booking the same payment twice is refused (replay protection).

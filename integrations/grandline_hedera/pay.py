@@ -1,4 +1,4 @@
-"""Send HBAR with a memo from a payer account, to pay an invoice. Prints the transaction id.
+"""Send HBAR with a memo from a counterparty account, to pay an invoice. Prints the transaction id.
 
   HEDERA_PAYER_ID / HEDERA_PAYER_KEY   the paying account and its private key (env only)
   HEDERA_KEY_TYPE                      ecdsa or ed25519

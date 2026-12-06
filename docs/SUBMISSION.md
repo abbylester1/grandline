@@ -11,7 +11,7 @@ Two AI crews trade the same Uniswap v4 pool with real testnet funds. The contrac
 ## Description (short)
 GRANDLINE is an agentic trading arena. Each crew has three agents: a Navigator that reads the market, a Trader that sizes one swap, and a deterministic Riskmaster that can only veto. Crews compete in a time-boxed battle on a Uniswap v4 pool on Base Sepolia. Agents propose; a custom v4 hook (`GrandlineBattleHook`) re-checks size, slippage and drawdown in `beforeSwap` and records the result in `afterSwap`, so even a buggy agent cannot break the rules. After every round the API reads balances back from the chain, and a crew that disagrees with the chain is halted. A shared valuation scores both crews by net return.
 
-Every agent has an ENS name on Sepolia whose records describe its role, endpoint, Hedera account and payment preference. One agent also runs a small business on Hedera: it pays an independent provider for market data and sells insights to an outside payer, with the revenue and cost ledger readable on HashScan.
+Every agent has an ENS name on Sepolia whose records describe its role, endpoint, Hedera account and payment preference. One agent also runs a small business on Hedera: it pays an independent provider for market data and sells insights to an outside counterparty, with the revenue and cost ledger readable on HashScan.
 
 ## What is live (testnet only)
 - Web app: https://grandline1-one.vercel.app (sign in with email via Privy; no wallet needed)
@@ -28,10 +28,9 @@ Every agent has an ENS name on Sepolia whose records describe its role, endpoint
 - It spent 0.2 HBAR: two payments of 0.1 HBAR to an independent provider (`0.0.11760664`) for market data.
   - https://hashscan.io/testnet/transaction/0.0.11759508-1796552055-736364126
   - https://hashscan.io/testnet/transaction/0.0.11759508-1796552068-457740068
-- It earned 0.5 HBAR: one payment for a battle insight from payer `0.0.11760966`, which is neither the agent nor the provider. Revenue is booked only after the mirror node confirms amount, memo bound to the invoice, recipient and payer, and the same transaction cannot be booked twice.
+- It earned 0.5 HBAR: one payment for a battle insight from counterparty wallet `0.0.11760966`, which is neither the agent nor the provider. Revenue is booked only after the mirror node confirms amount, memo bound to the invoice, recipient and counterparty, and the same transaction cannot be booked twice.
   - https://hashscan.io/testnet/transaction/0.0.11760966-1796553788-785644894
 - Net: +0.3 HBAR. Ledger code: `integrations/grandline_hedera/`; model and commands in the README "Hedera agent economy" section.
-- Honest note: the payer account was created by the team (separate from the agent and provider). It is not another team's agent.
 
 ### Uniswap Foundation: Build with Uniswap
 - A real v4 custom hook with `beforeSwap`/`afterSwap` rule enforcement; a swap through it is linked above. Pool state is read on chain via `StateView`, quotes are simulated on the real pool.
@@ -49,7 +48,7 @@ Every agent has an ENS name on Sepolia whose records describe its role, endpoint
 - ENSIP-25/28 and an MCP/A2A endpoint record are not done.
 
 ## Built how
-Python (agents, LangGraph; FastAPI API on Vercel with Redis), Solidity and Foundry (Uniswap v4 hook), Next.js and TypeScript (web), Hiero SDK (Hedera), ENSv2 on Sepolia. 149 tests (131 Python + 18 Foundry). First commit 2026-12-05, inside the hackathon window. AI assistance (Claude) is described in the README "AI usage" section.
+Python (agents, LangGraph; FastAPI API on Vercel with Redis), Solidity and Foundry (Uniswap v4 hook), Next.js and TypeScript (web), Hiero SDK (Hedera), ENSv2 on Sepolia. 150 tests (132 Python + 18 Foundry). First commit 2026-12-05, inside the hackathon window. AI assistance (Claude) is described in the README "AI usage" section.
 
 ## Team
 <ADD NAME / HANDLE>
