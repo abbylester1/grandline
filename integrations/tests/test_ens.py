@@ -114,3 +114,23 @@ def test_writer_commands_create_subnames_then_set_every_planned_record():
     assert any("'agent-endpoint[web]' https://api.x/ens/agents/navigator.straw-hats.grandline.eth" in c for c in texts)
     wrapped = cast_commands("grandline.eth", "straw-hats", "0xCAP", "0xOWN", "0xRES", "a", "w", name_wrapper="0xNW")
     assert wrapped[0].startswith("cast send 0xNW 'setSubnodeRecord(bytes32,string,") and " straw-hats " in wrapped[0]
+
+
+def test_payment_preference_parses_ensip31_example_and_rejects_malformed():
+    from grandline_ens.reader import parse_payment_preference
+    usdc_eth = bytes.fromhex("00010000010114a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48")
+    usdc_base = bytes.fromhex("0001000002210514833589fcd6edb6e08f4c7c32d4f71b54bda02913")
+    native = bytes.fromhex("00010000010100")
+    got = parse_payment_preference(usdc_eth + usdc_base + native)
+    assert got == [{"chain_id": 1, "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"},
+                   {"chain_id": 8453, "token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"},
+                   {"chain_id": 1, "token": None}]
+    assert parse_payment_preference(usdc_eth + b"\x00\x01") is None  # one bad entry voids the record
+    assert parse_payment_preference(None) is None and parse_payment_preference(b"") is None
+
+
+def test_crew_discovery_includes_payment_preference():
+    ens = FakeEns()
+    populate(ens)
+    ens.datas[(normalize("straw-hats.grandline.eth"), "payment-preference")] = bytes.fromhex("00010000010100")
+    assert discover_crew(ens, "straw-hats.grandline.eth")["payment_preference"] == [{"chain_id": 1, "token": None}]

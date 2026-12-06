@@ -490,7 +490,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             d = discover_crew(need_ens(), name)
         except InvalidName as exc:
             raise HTTPException(404, str(exc))
-        return {"crew": d["crew"], "captain": d["captain"], "agents": {r: vars(a) for r, a in d["agents"].items()}}
+        return {"crew": d["crew"], "captain": d["captain"], "payment_preference": d["payment_preference"], "agents": {r: vars(a) for r, a in d["agents"].items()}}
 
     # ---------- agent economy (Hedera) ----------
     @app.get("/crews/{crew_id}/economy")

@@ -78,8 +78,9 @@ Uniswap and ENS qualification text was cut off on the page read; re-check the pr
 
 **ENS: Best Integration of AI Agents with ENSv2** ($5,000: 2k / 1.5k / 1k / 500)
 - [x] ENS identity on-chain: Red Tide crew + 3 agent subnames with records on Sepolia; API reads them live (`/ens/agents/<name>`, `/ens/crews/<name>`); arena shows them.
-- [ ] Blue Horizon names and records (second crew).
-- [ ] ENSIP-25 (`agent-registration`), ENSIP-28 (accounts) and ENSIP-31 (payment preference) records; read those specs first.
+- [x] Blue Horizon names and records (second crew), done 2026-12-06.
+- [x] ENSIP-31 `payment-preference` set on both crew names (USDC on Base Sepolia), read by the API and shown in the ENS tab.
+- [ ] ENSIP-25: needs an ERC-8004 registry on Sepolia (unconfirmed) and an agent entry per agent. ENSIP-28: needs ERC-1271 on the executors, or a plain wallet account with an EIP-712 consent signature. Both specs are drafts.
 - [ ] MCP or A2A endpoint record (only `agent-endpoint[web]` exists).
 - [ ] Update `grandline_ens/writer.py` for ENSv2 (it still prints v1 commands) and its test.
 - [ ] README ENS section with links to the names and code lines.
