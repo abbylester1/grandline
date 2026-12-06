@@ -20,7 +20,7 @@ contract ReclaimBattles is Script {
         vm.startBroadcast();
         for (uint256 i; i < ids.length; i++) {
             bm.endBattle(ids[i]);
-            bm.completeBattle(ids[i]);
+            bm.completeBattle(ids[i], bytes32(0), keccak256("reclaimed: no result")); // no winner: reclaimed, not settled
             console.log("battle completed:", ids[i]);
         }
         for (uint256 i; i < execs.length; i++) {

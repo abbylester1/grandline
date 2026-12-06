@@ -33,14 +33,27 @@ contract BattleManager {
         bytes32 crewB;
     }
 
+    /// @notice What a finished battle committed on-chain: the winning crew (0 = exact tie) and a hash of the full result
+    ///         (final balances, valuation prices) published by the API, so anyone can check the API's numbers against it.
+    struct Result {
+        bytes32 winner;
+        bytes32 resultHash;
+        uint64 completedAt;
+    }
+
     uint8 public constant CREWS_REQUIRED = 2;
 
+    /// @notice Creates, registers and starts battles. Never needs to be a hot key on a server.
     address public immutable admin;
+    /// @notice May only close battles (endBattle, completeBattle). Safe to hold on the API server: it cannot create or
+    ///         start battles, move funds, or change rules. The admin can rotate it.
+    address public settler;
     uint256 public battleCount;
 
     mapping(uint256 => Battle) private _battles;
     mapping(uint256 => mapping(bytes32 => address)) public crewExecutor; // battleId => crewId => executor
     mapping(uint256 => uint8) public crewCount;
+    mapping(uint256 => Result) public resultOf;
     /// @notice Battles an executor is registered in that are not yet COMPLETED. Withdrawals need this to be 0.
     mapping(address => uint256) public openBattlesOf;
 
@@ -48,9 +61,12 @@ contract BattleManager {
     event CrewRegistered(uint256 indexed battleId, bytes32 indexed crewId, address executor);
     event BattleStarted(uint256 indexed battleId, uint64 startTime, uint64 endTime);
     event BattleSettling(uint256 indexed battleId);
-    event BattleCompleted(uint256 indexed battleId);
+    event BattleCompleted(uint256 indexed battleId, bytes32 indexed winner, bytes32 resultHash);
+    event SettlerChanged(address indexed settler);
 
     error NotAdmin();
+    error NotSettler();
+    error InvalidResult();
     error WrongStatus(Status actual);
     error InvalidRules();
     error InvalidCrew();
@@ -59,8 +75,22 @@ contract BattleManager {
     error UnknownBattle();
     error WindowNotElapsed();
 
-    constructor(address _admin) {
+    constructor(address _admin, address _settler) {
         admin = _admin;
+        settler = _settler;
+        emit SettlerChanged(_settler);
+    }
+
+    /// @dev The admin may also close battles, so a lost settler key never strands a battle.
+    modifier onlySettler() {
+        if (msg.sender != settler && msg.sender != admin) revert NotSettler();
+        _;
+    }
+
+    function setSettler(address newSettler) external {
+        if (msg.sender != admin) revert NotAdmin();
+        settler = newSettler;
+        emit SettlerChanged(newSettler);
     }
 
     modifier onlyAdmin() {
@@ -109,7 +139,7 @@ contract BattleManager {
     }
 
     /// @notice Stop accepting trades. Allowed only after the window has elapsed.
-    function endBattle(uint256 battleId) external onlyAdmin {
+    function endBattle(uint256 battleId) external onlySettler {
         Battle storage b = _get(battleId);
         if (b.status != Status.ACTIVE) revert WrongStatus(b.status);
         if (block.timestamp < b.endTime) revert WindowNotElapsed();
@@ -117,15 +147,19 @@ contract BattleManager {
         emit BattleSettling(battleId);
     }
 
-    /// @notice Finalize after off-chain reconciliation. Terminal.
-    function completeBattle(uint256 battleId) external onlyAdmin {
+    /// @notice Finalize after off-chain reconciliation and commit the result. Terminal.
+    /// @param winner crewA, crewB, or bytes32(0) for an exact tie.
+    /// @param resultHash keccak256 of the canonical result JSON the API publishes; must be non-zero.
+    function completeBattle(uint256 battleId, bytes32 winner, bytes32 resultHash) external onlySettler {
         Battle storage b = _get(battleId);
         if (b.status != Status.SETTLING) revert WrongStatus(b.status);
+        if (resultHash == bytes32(0) || (winner != bytes32(0) && winner != b.crewA && winner != b.crewB)) revert InvalidResult();
         b.status = Status.COMPLETED;
+        resultOf[battleId] = Result(winner, resultHash, uint64(block.timestamp));
         // Both crews are registered (status passed CREWS_REGISTERED), so both executors are released here.
         openBattlesOf[crewExecutor[battleId][b.crewA]] -= 1;
         openBattlesOf[crewExecutor[battleId][b.crewB]] -= 1;
-        emit BattleCompleted(battleId);
+        emit BattleCompleted(battleId, winner, resultHash);
     }
 
     // ---- views used by the hook and executors ----

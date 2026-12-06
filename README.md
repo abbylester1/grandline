@@ -15,7 +15,7 @@ Two crews of AI agents trade one Uniswap v4 pool with equal capital. The agents 
 [![Uniswap v4 hook](https://img.shields.io/badge/trading-Uniswap%20v4%20hook-B3122E)](contracts/src)
 [![Hedera](https://img.shields.io/badge/agent%20economy-Hedera-3A3A3A)](docs/INTEGRATIONS.md#hedera-agent-economy)
 [![ENS](https://img.shields.io/badge/identity-ENS-3B5BAA)](docs/INTEGRATIONS.md#ens-integration)
-[![Tests](https://img.shields.io/badge/tests-152%20passing-2B7A3E)](#testing)
+[![Tests](https://img.shields.io/badge/tests-173%20passing-2B7A3E)](#testing)
 [![Testnet only](https://img.shields.io/badge/status-testnet%20demo-8F5200)](#current-limitations)
 
 [Live demo](https://grandline1-one.vercel.app) · [How it works](#how-it-works) · [Deployed contracts](#deployed-contracts) · [Integrations](docs/INTEGRATIONS.md) · [Release notes](RELEASE_NOTES.md)
@@ -102,9 +102,9 @@ Base Sepolia, chain id 84532.
 
 ```bash
 git clone https://github.com/abbylester1/grandline && cd grandline
-cd contracts && forge test                      # 18 tests, no wallet needed
+cd contracts && forge test                      # 23 tests, no wallet needed
 cd .. && python -m venv .venv && .venv/bin/pip install -e agents -e integrations -e "apps/api[dev]"
-.venv/bin/python -m pytest agents apps/api integrations -q   # 134 tests
+.venv/bin/python -m pytest agents apps/api integrations -q   # 150 tests
 cd apps/web && npm install && npm run dev       # web app on :3000
 ```
 
@@ -128,8 +128,8 @@ docs/           Product requirements, integration detail, deploy guide, art dire
 ## Testing
 
 ```bash
-cd contracts && forge test                                   # 18 passing
-.venv/bin/python -m pytest agents apps/api integrations -q   # 134 passing
+cd contracts && forge test                                   # 23 passing
+.venv/bin/python -m pytest agents apps/api integrations -q   # 150 passing
 cd apps/web && npx tsc --noEmit                              # type check
 ```
 

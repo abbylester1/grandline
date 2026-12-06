@@ -249,7 +249,7 @@ class ChainFinalizer:
         self.rpc, self.chain_id, self.manager, self.poll, self.timeout = rpc, chain_id, manager, poll, timeout
         self._account = Account.from_key(admin_key)
         sel = lambda sig: "0x" + keccak(text=sig)[:4].hex()  # noqa: E731
-        self.STATUS, self.END, self.COMPLETE = sel("statusOf(uint256)"), sel("endBattle(uint256)"), sel("completeBattle(uint256)")
+        self.STATUS, self.END, self.COMPLETE = sel("statusOf(uint256)"), sel("endBattle(uint256)"), sel("completeBattle(uint256,bytes32,bytes32)")
 
     def status(self, battle_id: int) -> int:
         return int(self.rpc("eth_call", {"to": self.manager, "data": self.STATUS + _word(battle_id)}, "latest"), 16)
@@ -275,11 +275,14 @@ class ChainFinalizer:
             time.sleep(self.poll)
         raise TimeoutError(f"no receipt for {h}")
 
-    def finalize(self, battle_id: int) -> list[str]:
-        """Bring the on-chain battle to COMPLETED from wherever it is. Returns the transaction hashes sent."""
+    def finalize(self, battle_id: int, winner: bytes, result_hash: bytes) -> list[str]:
+        """Bring the on-chain battle to COMPLETED from wherever it is, committing the winner (32 zero bytes = tie) and the
+        hash of the full result. Returns the transaction hashes sent."""
+        if len(winner) != 32 or len(result_hash) != 32:
+            raise ValueError("winner and result_hash must be 32 bytes")
         sent = []
         if self.status(battle_id) == 2:  # ACTIVE
             sent.append(self._send(self.END + _word(battle_id)))
         if self.status(battle_id) == 3:  # SETTLING
-            sent.append(self._send(self.COMPLETE + _word(battle_id)))
+            sent.append(self._send(self.COMPLETE + _word(battle_id) + winner.hex() + result_hash.hex()))
         return sent

@@ -1,6 +1,7 @@
 from grandline.onchain import ChainFinalizer
 
 KEY = "0x" + "11" * 32
+W, H = b"\x01" * 32, b"\x02" * 32
 MANAGER = "0x" + "22" * 20
 
 
@@ -43,13 +44,13 @@ def make(status, **kw):
 
 def test_finalize_ends_then_completes_an_active_battle():
     f, chain = make(2)
-    assert len(f.finalize(7)) == 2 and chain.status == 4
+    assert len(f.finalize(7, W, H)) == 2 and chain.status == 4
 
 
 def test_finalize_only_completes_a_battle_already_settling_and_is_a_noop_when_done():
     f, chain = make(3)
-    assert len(f.finalize(7)) == 1 and chain.status == 4
-    assert f.finalize(7) == []
+    assert len(f.finalize(7, W, H)) == 1 and chain.status == 4
+    assert f.finalize(7, W, H) == []
 
 
 def test_finalize_does_not_send_when_the_window_has_not_elapsed():
@@ -57,5 +58,21 @@ def test_finalize_does_not_send_when_the_window_has_not_elapsed():
     from grandline.onchain import RpcError
     f, chain = make(2, end_reverts=True)
     with pytest.raises(RpcError):
-        f.finalize(7)
+        f.finalize(7, W, H)
     assert chain.sent == []  # the simulation caught it: no gas spent
+
+
+def test_finalize_sends_the_winner_and_result_hash_to_the_contract():
+    from eth_account import Account
+    from eth_account.typed_transactions import TypedTransaction  # noqa: F401
+    f, chain = make(3)
+    f.finalize(7, W, H)
+    raw = bytes.fromhex(chain.sent[0].removeprefix("0x"))
+    assert (W + H).hex().encode() in raw.hex().encode() or W + H in raw  # calldata carries both words, in order
+
+
+def test_finalize_rejects_malformed_commitments():
+    import pytest
+    f, _ = make(3)
+    with pytest.raises(ValueError):
+        f.finalize(7, b"short", H)

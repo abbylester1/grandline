@@ -38,7 +38,7 @@ contract LocalStack is Script {
         MockERC20 b = new MockERC20("Wrapped Ether", "WETH", 18);
         (MockERC20 t0, MockERC20 t1) = address(a) < address(b) ? (a, b) : (b, a);
 
-        BattleManager bm = new BattleManager(admin);
+        BattleManager bm = new BattleManager(admin, admin);
         uint160 flags = uint160(Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG);
         bytes memory args = abi.encode(manager, bm);
         (, bytes32 salt) = HookMiner.find(CREATE2_DEPLOYER, flags, type(GrandlineBattleHook).creationCode, args);

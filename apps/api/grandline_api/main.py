@@ -205,6 +205,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                                    for k, v in res.crews.items()}}
         for bc in row["crews"]:
             bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
+        row["result_hash"] = result_hash(row["result"])
         s.rpush(f"battle_events:{FEED}:{row['id']}", lifecycle(row["id"], "battle_completed", "Final valuation done; winner decided",
                                                         app.state.clock(), {"winner": res.winner}))
         s.set(f"battle:{row['id']}", row)  # the result is saved before any chain call, so a slow or failed one cannot lose it
@@ -212,6 +213,12 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             chain_finalize(row)
             s.set(f"battle:{row['id']}", row)
         return row["result"]
+
+    def result_hash(result: dict) -> str:
+        """keccak256 of the canonical result JSON. Published here and committed on-chain, so a reader can recompute it from
+        /battles/{id}/leaderboard and compare it with BattleManager.resultOf."""
+        from eth_utils import keccak
+        return "0x" + keccak(text=json.dumps(result, sort_keys=True, separators=(",", ":"))).hex()
 
     def chain_finalize(row: dict) -> None:
         """Optional: close the on-chain battle too, so executor funds unlock without a manual admin step.
@@ -222,7 +229,10 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             return
         try:
             from grandline.onchain import ChainFinalizer, Rpc
-            hashes = ChainFinalizer(Rpc(meta["rpc"]), row["chain_id"], key, manager, timeout=40).finalize(int(ob))
+            from eth_utils import keccak
+            winner = keccak(text=row["winner_crew_id"]) if row["winner_crew_id"] else bytes(32)  # on-chain crewId = keccak256(api id)
+            hashes = ChainFinalizer(Rpc(meta["rpc"]), row["chain_id"], key, manager, timeout=40).finalize(
+                int(ob), winner, bytes.fromhex(row["result_hash"].removeprefix("0x")))
             row["chain_finalize"] = {"ok": True, "tx": hashes}
         except Exception as exc:  # the app result stands; the admin can still finish the chain side by hand
             row["chain_finalize"] = {"ok": False, "error": type(exc).__name__}
@@ -508,7 +518,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                 "starting_capital": row["starting_capital"], "start_time": row["start_time"], "end_time": row["end_time"],
                 "rules": row["risk_configuration"], "crews": [bc["crew_id"] for bc in row["crews"]],
                 "winner": row["winner_crew_id"], "rounds_missed": row.get("rounds_missed", 0),
-                "chain_finalize": row.get("chain_finalize")}
+                "chain_finalize": row.get("chain_finalize"), "result_hash": row.get("result_hash")}
 
     def chain_meta() -> dict:
         e = os.environ
@@ -569,7 +579,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         row = battle_or_404(s, battle_id)
         advance(s, row)
         return {"status": row["status"], "winner": row["winner_crew_id"], "ranking": leaderboard_rows(s, row),
-                "result": row["result"]}
+                "result": row["result"], "result_hash": row.get("result_hash")}
 
     # ---------- ENS ----------
     def need_ens() -> EnsReader:

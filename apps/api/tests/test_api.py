@@ -336,3 +336,19 @@ def test_finalize_chain_is_creator_only_and_needs_a_settled_battle(ctx):
     bid = c.post("/battles", json=BATTLE, headers=H("did:alice")).json()["id"]
     assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:bob")).status_code == 403
     assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:alice")).status_code == 409
+
+
+def test_settled_battle_publishes_a_result_hash_that_matches_its_result(ctx):
+    """protects: the hash committed on-chain can be recomputed from the public leaderboard.
+    fails_when: the hash covers different bytes than the published result."""
+    import json
+    from eth_utils import keccak
+    c, clock = ctx
+    bid, _, _ = setup_battle(c)
+    c.post(f"/battles/{bid}/start", headers=H("did:alice"))
+    clock.t = T0 + timedelta(seconds=3601)
+    c.post(f"/battles/{bid}/end", headers=H("did:alice"))
+    assert c.post(f"/battles/{bid}/settle", headers=H("did:alice")).status_code == 200
+    board = c.get(f"/battles/{bid}/leaderboard").json()
+    want = "0x" + keccak(text=json.dumps(board["result"], sort_keys=True, separators=(",", ":"))).hex()
+    assert board["result_hash"] == want
