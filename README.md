@@ -187,3 +187,7 @@ Agent crews use LLMs only to propose trades. Code was written with help from Cla
 ## About
 
 Built by Abhinav for ETHGlobal Agentic Markets 2026. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md). Docs: [PRD](docs/PRD.md) · [Build pack](docs/BUILD_PACK.md) · [Art direction](docs/ART_DIRECTION.md) · [Asset manifest](docs/v2/ASSET-MANIFEST.md).
+
+## License
+
+[MIT](LICENSE)
