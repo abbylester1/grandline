@@ -29,6 +29,7 @@ interface IERC20 {
 /// Env (raw base units unless noted):
 ///   BATTLE_MANAGER, HOOK, USDC, WETH, OPERATOR      addresses from step 1 / Base Sepolia
 ///   CREW_A_ID, CREW_B_ID                             API crew ids (strings); on-chain crewId = keccak256(id)
+///   POOL_FEE            fee tier in hundredths of a bip (default 3000); change it to get a fresh pool
 ///   USDC_PER_WETH       starting price, whole USDC per WETH (default 2000)
 ///   LIQ_USDC, LIQ_WETH  liquidity the deployer adds (deployer must hold these)
 ///   STARTING_USDC       per crew (default 10000e6 = the API's 10,000 USDC)
@@ -42,11 +43,11 @@ contract SetupBattle is Script {
     using StateLibrary for IPoolManager;
 
     address constant BASE_SEPOLIA_POOL_MANAGER = 0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408;
-    uint24 constant FEE = 3000;
     int24 constant SPACING = 60;
     int24 constant RANGE = 6000; // +-6000 ticks (~ x0.55 .. x1.82 price) around the start price
 
     function run() external {
+        uint24 FEE = uint24(vm.envOr("POOL_FEE", uint256(3000))); // a new fee tier = a fresh pool id
         require(block.chainid == 84532 || block.chainid == 31337, "expected Base Sepolia or local anvil");
         IPoolManager pm = IPoolManager(block.chainid == 84532 ? BASE_SEPOLIA_POOL_MANAGER : vm.envAddress("POOL_MANAGER"));
         BattleManager bm = BattleManager(vm.envAddress("BATTLE_MANAGER"));

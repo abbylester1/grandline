@@ -1,12 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.3.0: Arena polish and safer scoring (2026-12-06)
+
+### Added
+- Arena state model driving the badge, banner, timer and buttons; captain page with a "next step" card.
+- Halted-crew settlement: a crew whose balances do not match the chain is scored from its on-chain balances.
+- Guard that fails closed when the pool price is at its limit or the pool has no liquidity.
+- Branded Privy login with a wallet-or-email choice.
 
 ### Changed
-- **Vercel deployment, no database.** The API stores everything as JSON in Upstash Redis (in-memory store locally and
-  in tests); SQLAlchemy/SQLite/Postgres are removed. Battles are saved after every request and rebuilt on the next,
-  so the API runs on serverless functions. Rounds advance when a battle is read (`ROUND_INTERVAL_SECONDS`), replacing
-  a scheduler. New entrypoint `grandline_api/server.py`; guide in `docs/DEPLOY_VERCEL.md`.
+- Net-return chart: nice axis ticks, gradient fills, end-value labels.
+- `/ens/crews/{name}` returns `{"registered": false}` instead of a 404 for unregistered crews.
+- Mobile arena layout: single scrolling nav row, chart below the crew cards.
+
+### Fixed
+- Momentum figures in agent reasoning on a thin pool are capped, so they no longer show absurd percentages.
+
+## 0.2.0: On-chain battles (2026-12-05 to 2026-12-06)
+
+### Added
+- Contracts on Base Sepolia: `BattleManager`, per-crew `BattleExecutor`, `GrandlineBattleHook`, with a CREATE2 hook-mining deploy script and setup scripts.
+- Live Uniswap v4 executor, pool market and swap simulation in the agents package.
+- Hedera: SDK client, account and pay helpers, mirror-node verified revenue and cost ledger.
+- ENS: ENSv2 reader and writer, agent and crew records, ENSIP-31 payment preference, shown in the arena.
+- Preset strategies (momentum, contrarian, cautious) for crews without an API key.
+
+### Changed
+- **Vercel deployment, no database.** The API stores everything as JSON in Upstash Redis (in-memory store locally and in tests); SQLAlchemy, SQLite and Postgres are removed. Rounds advance when a battle is read (`ROUND_INTERVAL_SECONDS`), replacing a scheduler. New entrypoint `grandline_api/server.py`; guide in `docs/DEPLOY_VERCEL.md`.
 
 ## 0.1.0: MVP (mock execution)
 
