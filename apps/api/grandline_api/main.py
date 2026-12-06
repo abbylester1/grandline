@@ -15,7 +15,7 @@ from grandline.battle import Battle, BattleError, SettlementBlocked
 from grandline.graph import UNIT
 from grandline.schemas import BattleRules, BattleStatus
 from grandline_ens.names import InvalidName
-from grandline_ens.reader import EnsReader, discover_agent, verify_captain
+from grandline_ens.reader import EnsReader, discover_agent, discover_crew, verify_captain
 
 from .auth import TokenVerifier, current_user, get_store
 from .engine import EngineFactory, MockEngineFactory, dump_engine, load_engine
@@ -482,6 +482,15 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         except InvalidName as exc:
             raise HTTPException(404, str(exc))
         return vars(a)
+
+    @app.get("/ens/crews/{name}")
+    def ens_crew(name: str):
+        """Crew name -> captain and its three agent identities, all read live from ENS records."""
+        try:
+            d = discover_crew(need_ens(), name)
+        except InvalidName as exc:
+            raise HTTPException(404, str(exc))
+        return {"crew": d["crew"], "captain": d["captain"], "agents": {r: vars(a) for r, a in d["agents"].items()}}
 
     # ---------- agent economy (Hedera) ----------
     @app.get("/crews/{crew_id}/economy")

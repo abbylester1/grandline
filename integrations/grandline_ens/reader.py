@@ -10,8 +10,9 @@ from eth_hash.auto import keccak
 from .names import InvalidName, namehash, normalize
 from .records import ROLES
 
-# ENS registry (same address on mainnet and Sepolia per ENS docs; ENSv2 may change this: see docs/PENDING.md)
-ENS_REGISTRY = "0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e"
+# ENSv2 UniversalResolverV2 on Sepolia (docs.ens.domains/learn/deployments). It finds the name's resolver itself
+# (each name may have its own registry and PermissionedResolver), so we never walk the registry by hand.
+UNIVERSAL_RESOLVER_V2 = "0x24e1d8e068620b647ca097f961a61055f4f42d72"
 
 
 class EnsReader(Protocol):
@@ -23,7 +24,7 @@ def _sel(sig: str) -> bytes:
     return keccak(sig.encode())[:4]
 
 
-SEL_RESOLVER = _sel("resolver(bytes32)")      # 0x0178b8bf
+SEL_RESOLVE = _sel("resolve(bytes,bytes)")
 SEL_ADDR = _sel("addr(bytes32)")               # 0x3b3b57de
 SEL_TEXT = _sel("text(bytes32,string)")        # 0x59d1d43c
 
@@ -43,11 +44,19 @@ def decode_string(data: bytes) -> str | None:
     return s or None
 
 
-class RpcEnsReader:
-    """Minimal JSON-RPC reader (eth_call). Works against any Ethereum RPC; needs RPC host access."""
+def dns_encode(name: str) -> bytes:
+    return b"".join(bytes([len(l)]) + l.encode() for l in name.split(".")) + b"\x00"
 
-    def __init__(self, rpc_url: str, registry: str = ENS_REGISTRY, client: httpx.Client | None = None):
-        self.url, self.registry, self.http = rpc_url, registry, client or httpx.Client(timeout=15)
+
+def _abi_bytes(b: bytes) -> bytes:
+    return len(b).to_bytes(32, "big") + b + b"\x00" * ((-len(b)) % 32)
+
+
+class RpcEnsReader:
+    """Minimal JSON-RPC reader (eth_call) through UniversalResolverV2.resolve(name, data). Needs RPC host access."""
+
+    def __init__(self, rpc_url: str, resolver: str = UNIVERSAL_RESOLVER_V2, client: httpx.Client | None = None):
+        self.url, self.ur, self.http = rpc_url, resolver, client or httpx.Client(timeout=15)
 
     def _call(self, to: str, data: bytes) -> bytes:
         r = self.http.post(self.url, json={"jsonrpc": "2.0", "id": 1, "method": "eth_call",
@@ -58,24 +67,26 @@ class RpcEnsReader:
             raise RuntimeError(f"rpc error: {body['error']}")
         return bytes.fromhex(body["result"][2:])
 
-    def _resolver(self, node: bytes) -> str | None:
-        out = self._call(self.registry, SEL_RESOLVER + node)
-        addr = "0x" + out[-20:].hex()
-        return None if int(addr, 16) == 0 else addr
+    def _resolve(self, name: str, inner: bytes) -> bytes | None:
+        """resolve(bytes,bytes) -> (bytes result, address resolver). Unknown names (no resolver) read as None."""
+        a, b = _abi_bytes(dns_encode(name)), _abi_bytes(inner)
+        try:
+            out = self._call(self.ur, SEL_RESOLVE + (64).to_bytes(32, "big") + (64 + len(a)).to_bytes(32, "big") + a + b)
+        except RuntimeError:
+            return None
+        off = int.from_bytes(out[:32], "big")
+        n = int.from_bytes(out[off:off + 32], "big")
+        return out[off + 32: off + 32 + n]
 
     def address(self, name: str) -> str | None:
-        node = namehash(name)
-        res = self._resolver(node)
-        if not res:
+        res = self._resolve(normalize(name), SEL_ADDR + namehash(name))
+        if not res or len(res) < 32 or int.from_bytes(res[-20:], "big") == 0:
             return None
-        out = self._call(res, SEL_ADDR + node)
-        a = "0x" + out[-20:].hex()
-        return None if int(a, 16) == 0 else a
+        return "0x" + res[-20:].hex()
 
     def text(self, name: str, key: str) -> str | None:
-        node = namehash(name)
-        res = self._resolver(node)
-        return decode_string(self._call(res, encode_text_call(node, key))) if res else None
+        res = self._resolve(normalize(name), encode_text_call(namehash(name), key))
+        return decode_string(res) if res else None
 
 
 @dataclass
