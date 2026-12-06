@@ -17,6 +17,12 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+
+def pct(x: float) -> str:
+    """Momentum for display; thin test pools swing wildly, so cap instead of printing +9756...%."""
+    return f"{x:+.2%}" if abs(x) < 10 else ("> +1000%" if x > 0 else "< -1000%")
+
+
 class MockMarketData:
     """Seeded random-walk prices. Both crews share ONE instance (same price source).
 
@@ -102,9 +108,9 @@ class MockLLM:
         mom = p["market"]["momentum"].get(self.risk_asset, 0.0)
         valid = (self._clock() + timedelta(seconds=120)).isoformat()
         if mom > 0.003:
-            sig, tok, qt, why = "BUY", self.risk_asset, self.base, f"{self.risk_asset} momentum {mom:+.2%} with deep liquidity"
+            sig, tok, qt, why = "BUY", self.risk_asset, self.base, f"{self.risk_asset} momentum {pct(mom)} with deep liquidity"
         elif mom < -0.003:
-            sig, tok, qt, why = "SELL", self.risk_asset, self.base, f"{self.risk_asset} momentum {mom:+.2%}, reducing exposure"
+            sig, tok, qt, why = "SELL", self.risk_asset, self.base, f"{self.risk_asset} momentum {pct(mom)}, reducing exposure"
         else:
             sig, tok, qt, why = "HOLD", self.risk_asset, self.base, "No clear edge"
         return {"signal": sig, "token": tok, "quote_token": qt, "confidence": min(0.95, 0.5 + abs(mom) * 20),

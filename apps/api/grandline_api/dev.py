@@ -8,7 +8,7 @@ import os
 from datetime import timedelta
 
 from grandline.graph import UNIT
-from grandline.mocks import MockLLM
+from grandline.mocks import MockLLM, pct
 from grandline_ens.reader import FakeEns
 
 from .auth import AuthError, Identity
@@ -39,7 +39,7 @@ class DemoLLM(MockLLM):
         mom = p["market"]["momentum"].get("WETH", 0.0)
         buy = mom >= 0 if self.style == "trend" else mom < 0  # trend buys strength; contrarian buys dips
         out = super()._navigator({**p, "market": {**p["market"], "momentum": {"WETH": 0.05 if buy else 0.0}}})
-        out["reasoning"] = (f"{self.style}: WETH momentum {mom:+.2%}, " + ("entering" if buy else "standing aside"))
+        out["reasoning"] = (f"{self.style}: WETH momentum {pct(mom)}, " + ("entering" if buy else "standing aside"))
         return out
 
     def dump_state(self) -> dict:
