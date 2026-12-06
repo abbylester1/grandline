@@ -100,20 +100,35 @@ def test_captain_verification_requires_forward_resolution():
         verify_captain(ens, "unregistered.eth", "0xAAA")
 
 
-def test_writer_commands_create_subnames_then_set_every_planned_record():
-    from eth_hash.auto import keccak
-    from grandline_ens.names import namehash
-    from grandline_ens.writer import ENS_REGISTRY, cast_commands
-    cmds = cast_commands("grandline.eth", "straw-hats", "0xCAP", "0xOWN", "0xRES", "https://api.x", "https://web.x",
-                         hedera={"navigator": "0.0.1001"})
-    subs, texts = cmds[:4], cmds[4:]
-    assert all(c.startswith(f"cast send {ENS_REGISTRY} 'setSubnodeRecord") for c in subs)
-    assert "0x" + namehash("grandline.eth").hex() in subs[0] and "0x" + keccak(b"straw-hats").hex() in subs[0]
+LIVE_REDTIDE_SHA = ["723d32cd216f40dc", "f58e7833650d8ed3", "6305ed3aefbba8f2", "e2b9351da85e832e"]
+
+
+def test_writer_builds_one_multicall_per_name_with_every_planned_record():
+    from eth_abi import decode
+    from grandline_ens.writer import SEL_MULTICALL, SEL_SET_DATA, SEL_SET_TEXT, plan_txs
+    from grandline_ens.reader import dns_encode
+    pp = bytes.fromhex("00010000010100")
+    txs = plan_txs("grandline.eth", "straw-hats", "0xCAP", "0xRES", "https://api.x", "https://web.x",
+                   hedera={"navigator": "0.0.1001"}, payment_preference=pp)
+    assert [t["name"] for t in txs][0] == "straw-hats.grandline.eth" and len(txs) == 4
+    assert all(t["to"] == "0xRES" and t["data"].startswith("0x" + SEL_MULTICALL.hex()) for t in txs)
+    (calls,) = decode(["bytes[]"], bytes.fromhex(txs[0]["data"][10:]))
     planned = crew_record("straw-hats", "grandline.eth", "0xCAP", "https://web.x").records
-    assert len(texts) == len(planned) + sum(len(r.records) for r in plan_agent_records("straw-hats", "grandline.eth", "https://api.x", {"navigator": "0.0.1001"}))
-    assert any("'agent-endpoint[web]' https://api.x/ens/agents/navigator.straw-hats.grandline.eth" in c for c in texts)
-    wrapped = cast_commands("grandline.eth", "straw-hats", "0xCAP", "0xOWN", "0xRES", "a", "w", name_wrapper="0xNW")
-    assert wrapped[0].startswith("cast send 0xNW 'setSubnodeRecord(bytes32,string,") and " straw-hats " in wrapped[0]
+    assert len(calls) == len(planned) + 1 and calls[-1][:4] == SEL_SET_DATA
+    assert decode(["bytes", "string", "bytes"], calls[-1][4:]) == (dns_encode("straw-hats.grandline.eth"), "payment-preference", pp)
+    assert all(c[:4] == SEL_SET_TEXT for c in calls[:-1])
+    (nav,) = decode(["bytes[]"], bytes.fromhex(txs[1]["data"][10:]))
+    want = plan_agent_records("straw-hats", "grandline.eth", "https://api.x", {"navigator": "0.0.1001"})[0].records
+    assert len(nav) == len(want)
+
+
+def test_writer_matches_live_sepolia_calldata_byte_for_byte():
+    """Calldata of the four records txs that were actually sent for Red Tide (pinned by sha256 of the data field)."""
+    import hashlib
+    from grandline_ens.writer import plan_txs
+    txs = plan_txs("grandline.eth", "redtide", "0x84D5B0b825CCF3f91D98B82219a055bEA20f9133", "0x280447875128fb4641F59C572B745D11b9EE5eec",
+                   "https://grandline-api.vercel.app", "https://grandline1-one.vercel.app")
+    assert [hashlib.sha256(t["data"].encode()).hexdigest()[:16] for t in txs] == LIVE_REDTIDE_SHA
 
 
 def test_payment_preference_parses_ensip31_example_and_rejects_malformed():
