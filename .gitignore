@@ -27,3 +27,6 @@ assets/brand-kit/generated-art/
 # local Hedera demo ledgers
 hedera_demo_state.json
 rehearsal.json
+
+privy_key.pem
+*.pem

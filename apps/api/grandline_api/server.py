@@ -6,6 +6,7 @@ Environment:
   CORS_ORIGINS              comma-separated web origins, e.g. https://grandline.vercel.app
   ROUND_INTERVAL_SECONDS    seconds between battle rounds, advanced on reads (default 60; 0 disables)
   GRANDLINE_DEV_AUTH=1      demo mode: fake `dev:<name>` logins and the scripted demo engine. Off by default.
+  GRANDLINE_PRESETS=1       with Privy login: keep the no-LLM preset strategies and live ENS reads (see dev.demo_parts)
   GRANDLINE_PUBLIC_DEMO=1   also required to run demo mode on Vercel, where it is reachable by anyone.
 """
 from __future__ import annotations
@@ -24,7 +25,13 @@ def _build():
             raise RuntimeError("Demo mode lets anyone log in as anyone. Set GRANDLINE_PUBLIC_DEMO=1 to run it on Vercel.")
         from .dev import create_dev_app
         return create_dev_app()
-    return create_app(privy_verifier_from_env(), store_from_env(), engine_factory_from_env(),
+    ens = None
+    if os.environ.get("GRANDLINE_PRESETS") == "1":
+        from .dev import demo_parts
+        ens, store, factory = demo_parts()
+    else:
+        store, factory = store_from_env(), engine_factory_from_env()
+    return create_app(privy_verifier_from_env(), store, factory, ens,
                       cors_origins=[o for o in os.environ.get("CORS_ORIGINS", "").split(",") if o],
                       round_interval_seconds=int(os.environ.get("ROUND_INTERVAL_SECONDS", "60")) or None)
 
