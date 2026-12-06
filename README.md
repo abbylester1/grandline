@@ -282,7 +282,7 @@ cd apps/web && npx tsc --noEmit                              # type check
 
 ## AI usage
 
-Agent crews use LLMs only to propose trades. Code was written with help from Claude Code; painted art is AI-generated and listed in the [asset manifest](docs/v2/ASSET-MANIFEST.md).
+Agent crews use LLMs only to propose trades. Code was written with help from Claude Code; painted art is listed in the [asset manifest](docs/v2/ASSET-MANIFEST.md).
 
 ## Principles
 
@@ -293,7 +293,7 @@ Agent crews use LLMs only to propose trades. Code was written with help from Cla
 
 ## About
 
-Built by Abhinav for ETHGlobal Agentic Markets 2026. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md). Docs: [PRD](docs/PRD.md) · [Build pack](docs/BUILD_PACK.md) · [Art direction](docs/ART_DIRECTION.md) · [Asset manifest](docs/v2/ASSET-MANIFEST.md).
+Built by Abby Lester for ETHGlobal Agentic Markets 2026. See [ABOUT.md](ABOUT.md), [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md). Docs: [PRD](docs/PRD.md) · [Build pack](docs/BUILD_PACK.md) · [Art direction](docs/ART_DIRECTION.md) · [Asset manifest](docs/v2/ASSET-MANIFEST.md).
 
 ## License
 

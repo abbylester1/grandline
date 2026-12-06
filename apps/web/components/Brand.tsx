@@ -37,7 +37,7 @@ export function CrewEmblem({ side, className = "", label }: { side: Side; classN
 }
 
 export function Character({ role, side, className = "" }: { role: Role; side: Side; className?: string }) {
-  // Painted portraits (AI-generated, see docs/v2/ASSET-MANIFEST.md); SVG originals stay in characters/.
+  // Painted portraits (see docs/v2/ASSET-MANIFEST.md); SVG originals stay in characters/.
   return <img src={`${BASE}/art/portrait-${role}-${side.toLowerCase()}.jpg`} width={640} height={800} loading="lazy"
     alt={`${ROLE_INFO[role].title}, Crew ${side}`} className={`gl-frame h-auto ${className}`} />;
 }
