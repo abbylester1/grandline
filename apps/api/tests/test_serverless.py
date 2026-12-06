@@ -210,3 +210,37 @@ def test_privy_login_can_keep_preset_engine(monkeypatch):
     app = importlib.reload(server).app
     assert type(app.state.verifier).__name__ == "PrivyVerifier"  # real login, no dev tokens
     assert type(app.state.factory).__name__ == "DemoFactory"  # presets kept, no LLM key needed
+
+
+def test_battle_closes_and_settles_itself_when_the_creator_never_returns():
+    """protects: a battle never hangs on its creator; it closes at end_time and settles after the grace period.
+    fails_when: status stays ACTIVE/SETTLING forever, or the valuation is taken at the late settle time.
+    no_claim: real wall-clock timing on Vercel."""
+    clock = Clock()
+    a, b = two_instances(MemoryStore(), clock, round_interval_seconds=60, settle_grace_seconds=600)
+    bid, _, _ = setup_battle(a)
+    a.post(f"/battles/{bid}/start", headers=H("did:alice"))
+    clock.t = T0 + timedelta(minutes=10)
+    assert a.get(f"/battles/{bid}").json()["status"] == "ACTIVE"
+    clock.t = T0 + timedelta(seconds=3601)  # window over, nobody pressed End
+    closed = b.get(f"/battles/{bid}").json()
+    assert closed["status"] == "SETTLING"
+    assert closed["rounds_missed"] == 60 - closed["round"] and closed["rounds_missed"] > 0  # nobody was watching
+    clock.t = T0 + timedelta(seconds=3600 + 599)
+    assert a.get(f"/battles/{bid}").json()["status"] == "SETTLING"  # still inside the grace period
+    clock.t = T0 + timedelta(seconds=3600 + 601)
+    done = b.get(f"/battles/{bid}").json()
+    assert done["status"] == "COMPLETED"
+    board = a.get(f"/battles/{bid}/leaderboard").json()
+    assert board["status"] == "COMPLETED" and len(board["ranking"]) == 2
+    types = [e["type"] for e in a.get(f"/battles/{bid}/events?after=0").json()["events"]]
+    assert types.count("battle_settling") == 1 and types.count("battle_completed") == 1
+
+
+def test_resync_is_creator_only_and_refuses_a_crew_that_is_not_halted():
+    clock = Clock()
+    (a,) = two_instances(MemoryStore(), clock)[:1]
+    bid, c1, _ = setup_battle(a)
+    a.post(f"/battles/{bid}/start", headers=H("did:alice"))
+    assert a.post(f"/battles/{bid}/crews/{c1}/resync", headers=H("did:bob")).status_code == 403
+    assert a.post(f"/battles/{bid}/crews/{c1}/resync", headers=H("did:alice")).status_code == 409

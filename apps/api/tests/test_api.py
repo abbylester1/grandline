@@ -308,3 +308,31 @@ def test_captain_avatar_saved_and_validated():
     assert c.post("/captains/me/avatar", json={"avatar": "../etc/passwd"}, headers=H("did:alice")).status_code == 422
     assert c.get("/me", headers=H("did:alice")).json()["avatar"] == "navigator-b"
     assert c.get("/captains/1").json()["avatar"] == "navigator-b"
+
+
+def test_first_requests_from_one_login_create_one_user(ctx):
+    """protects: concurrent first requests for one Privy login resolve to a single user id.
+    fails_when: each request mints its own user and the login ends up split across accounts."""
+    c, _ = ctx
+    c.app.state.store.claim("user_by_did:did:racer", 99)  # another request already claimed this login but has not saved the user yet
+    r = c.get("/me", headers=H("did:racer"))
+    assert r.status_code == 200 and r.json()["id"] == 99
+
+
+def test_accounts_are_limited_in_open_battles_and_crews(ctx):
+    from grandline_api.main import MAX_CREWS, MAX_OPEN_BATTLES
+    c, _ = ctx
+    for _ in range(MAX_OPEN_BATTLES):
+        assert c.post("/battles", json=BATTLE, headers=H("did:spammer")).status_code == 201
+    assert c.post("/battles", json=BATTLE, headers=H("did:spammer")).status_code == 429
+    assert c.post("/battles", json=BATTLE, headers=H("did:other")).status_code == 201  # per account, not global
+    for i in range(MAX_CREWS):
+        assert c.post("/crews", json={"crew_name": f"c{i}"}, headers=H("did:spammer")).status_code == 201
+    assert c.post("/crews", json={"crew_name": "one too many"}, headers=H("did:spammer")).status_code == 429
+
+
+def test_finalize_chain_is_creator_only_and_needs_a_settled_battle(ctx):
+    c, _ = ctx
+    bid = c.post("/battles", json=BATTLE, headers=H("did:alice")).json()["id"]
+    assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:bob")).status_code == 403
+    assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:alice")).status_code == 409

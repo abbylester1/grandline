@@ -35,6 +35,7 @@ KIND = {
     "REJECTED": ("trade_rejected", "application"),
     "BLOCKED_AT_EXECUTOR": ("trade_rejected", "application"),
     "HALTED": ("crew_halted", "application"),
+    "RESYNCED": ("crew_resynced", "application"),
 }
 
 
@@ -69,6 +70,8 @@ def _raw_summary(t: str, e: dict) -> str:
         return (e.get("reason") or "Rejected") + (f" ({', '.join(codes)})" if codes else "")
     if t == "crew_halted":
         return e.get("reason") or "Crew halted"
+    if t == "crew_resynced":
+        return e.get("reason") or "Crew books resynced to the chain"
     return redact(e.get("error")) or t.replace("_", " ")
 
 

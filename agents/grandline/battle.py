@@ -70,6 +70,10 @@ class Battle:
         self.mismatches: list[Mismatch] = []
         self.result: BattleResult | None = None
         self.round = 0
+        # Prices frozen when the trading window closes: settlement values both crews here, not at whenever settle() is called.
+        self.close_prices: dict | None = None
+        # Unexplained inflows a resync set aside (crew -> token -> amount). They are never credited to the crew's score.
+        self.excluded: dict[str, dict[str, int]] = {}
 
     # ---- lifecycle ----
     def register_crew(self, crew_id: str, runner: CrewRunner, onchain_balances: Callable[[], dict[str, int]]) -> None:
@@ -111,6 +115,8 @@ class Battle:
             raise BattleError(f"cannot end from {self.status.value}")
         if self.clock() < self.rules.end_time:
             raise BattleError("trading window has not elapsed")
+        snap = self.market.snapshot(sorted(self.rules.allowed_tokens))
+        self.close_prices = {"prices": dict(snap.prices), "timestamp": snap.timestamp.isoformat()}
         self.status = BattleStatus.SETTLING
 
     def settle(self) -> BattleResult:
@@ -123,7 +129,7 @@ class Battle:
         # token), and its result carries halted=True so the arena can say so.
         mismatched = {m.crew_id for m in self.mismatches}
 
-        snap = self.market.snapshot(sorted(self.rules.allowed_tokens))
+        snap = self._valuation_snapshot()
         results: dict[str, CrewResult] = {}
         for cid, c in self.crews.items():
             st = c.runner.state()
@@ -131,11 +137,11 @@ class Battle:
             if cid in mismatched:
                 # Per token, the lower of our books and the chain: a loss the books missed counts, but an unexplained
                 # inflow (e.g. tokens sent to the executor) cannot raise a halted crew's score.
-                chain = c.balances()
+                chain = self._chain(cid)
                 p = p.model_copy(update={"balances": {t: min(p.balances.get(t, 0), chain.get(t, 0))
                                                       for t in set(p.balances) | set(chain)}})
             final_nav = mark_to_market(p.balances, snap.prices, st.get("gas_paid", 0.0))
-            c.snapshots.append(self._snap_row(cid, st["round"] + 1, snap.timestamp, final_nav, p.start_nav, p.peak_nav))
+            c.snapshots.append(self._snap_row(cid, self.round + 1, snap.timestamp, final_nav, p.start_nav, p.peak_nav))
             results[cid] = self._crew_result(cid, c, st, p, final_nav)
             results[cid].halted = cid in mismatched or bool(st.get("halted"))
         self.result = BattleResult(self.rules.battle_id, self._winner(results), results, snap.prices, snap.timestamp)
@@ -145,7 +151,7 @@ class Battle:
     # ---- persistence (serverless: the battle is rebuilt and reloaded on every request) ----
     def dump(self) -> dict:
         """JSON-safe battle state. Providers are saved separately (see the API's engine module)."""
-        return {"status": self.status.value, "round": self.round,
+        return {"status": self.status.value, "round": self.round, "close_prices": self.close_prices, "excluded": {c: {t: str(v) for t, v in m.items()} for c, m in self.excluded.items()},
                 "mismatches": [vars(m) | {"internal": str(m.internal), "onchain": str(m.onchain)} for m in self.mismatches],
                 "crews": {cid: {"state": c.runner.state(), "snapshots": list(c.snapshots)} for cid, c in self.crews.items()}}
 
@@ -154,11 +160,58 @@ class Battle:
         if set(d["crews"]) != set(self.crews):
             raise BattleError("saved battle has different crews")
         self.status, self.round = BattleStatus(d["status"]), d["round"]
+        self.close_prices = d.get("close_prices")
+        self.excluded = {c: {t: int(v) for t, v in m.items()} for c, m in (d.get("excluded") or {}).items()}
         self.mismatches = [Mismatch(m["crew_id"], m["token"], int(m["internal"]), int(m["onchain"])) for m in d["mismatches"]]
         for cid, c in d["crews"].items():
             self.crews[cid].snapshots = list(c["snapshots"])
             if c["state"].get("round", 0) > 0 or c["state"].get("events"):
                 self.crews[cid].runner.restore(c["state"])
+
+    def _valuation_snapshot(self):
+        """The prices frozen at window close; falls back to live prices only for battles saved before this existed."""
+        if not self.close_prices:
+            return self.market.snapshot(sorted(self.rules.allowed_tokens))
+        from types import SimpleNamespace
+        return SimpleNamespace(prices=dict(self.close_prices["prices"]),
+                               timestamp=datetime.fromisoformat(self.close_prices["timestamp"]))
+
+    def _chain(self, crew_id: str) -> dict[str, int]:
+        """On-chain balances minus inflows a resync set aside, so only what the crew's own trades explain is counted."""
+        ex = self.excluded.get(crew_id, {})
+        raw = self.crews[crew_id].balances()
+        return {t: b - ex.get(t, 0) for t, b in raw.items()}
+
+    def resync(self, crew_id: str) -> None:
+        """Operator recovery for a halted crew. The books absorb any loss the chain shows, but tokens that appeared on the
+        executor without a trade are set aside and never credited: a resync cannot raise a crew's score, so whoever
+        calls it (even a captain) cannot buy points by sending tokens to an executor."""
+        if self.status != BattleStatus.ACTIVE:
+            raise BattleError(f"cannot resync in status {self.status.value}")
+        c = self.crews.get(crew_id)
+        if c is None:
+            raise BattleError("unknown crew")
+        st = c.runner.state()
+        if not st.get("halted"):
+            raise BattleError("crew is not halted")
+        raw = c.balances()
+        ex = dict(self.excluded.get(crew_id, {}))
+        p = Portfolio.model_validate(st["portfolio"])
+        books = {}
+        for t in set(raw) | set(p.balances):
+            have, book = raw.get(t, 0) - ex.get(t, 0), p.balances.get(t, 0)
+            books[t] = min(book, have)
+            if have > book:
+                ex[t] = ex.get(t, 0) + have - book
+        self.excluded[crew_id] = ex
+        prices = (st.get("market") or {}).get("prices") or self.market.snapshot(sorted(self.rules.allowed_tokens)).prices
+        nav = mark_to_market(books, prices, st.get("gas_paid", 0.0))
+        p = p.model_copy(update={"balances": books, "nav": nav, "peak_nav": p.peak_nav})
+        c.runner.graph.update_state(c.runner.config, {
+            "halted": False, "error": None, "round": self.round, "portfolio": p.model_dump(mode="json"),
+            "events": [{"round": self.round, "crew_id": crew_id, "type": "RESYNCED",
+                        "reason": "books rebased to the chain by the battle creator; unexplained inflows are not credited"}]})
+        self.mismatches = [m for m in self.mismatches if m.crew_id != crew_id]
 
     # ---- accounting ----
     def snapshots(self, crew_id: str) -> list[dict]:
@@ -194,11 +247,11 @@ class Battle:
     def _snapshot(self, cid: str, st: dict) -> None:
         p = Portfolio.model_validate(st["portfolio"])
         ts = datetime.fromisoformat((st.get("market") or {}).get("timestamp", self.clock().isoformat()).replace("Z", "+00:00"))
-        self.crews[cid].snapshots.append(self._snap_row(cid, st["round"], ts, p.nav, p.start_nav, p.peak_nav))
+        self.crews[cid].snapshots.append(self._snap_row(cid, self.round, ts, p.nav, p.start_nav, p.peak_nav))
 
     def _reconcile(self, cid: str, st: dict) -> None:
         internal = Portfolio.model_validate(st["portfolio"]).balances
-        onchain = self.crews[cid].balances()
+        onchain = self._chain(cid)
         found = [Mismatch(cid, t, internal.get(t, 0), onchain.get(t, 0))
                  for t in sorted(set(internal) | set(onchain)) if internal.get(t, 0) != onchain.get(t, 0)]
         self.mismatches = [m for m in self.mismatches if m.crew_id != cid] + found

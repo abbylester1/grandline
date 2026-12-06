@@ -156,3 +156,59 @@ def test_halted_crew_unexplained_chain_inflow_does_not_raise_score():
     res = battle.settle()
     assert res.crews["crew-a"].halted
     assert res.crews["crew-a"].final_nav <= res.crews["crew-a"].start_nav + 1e-9
+
+
+def test_snapshots_use_the_battle_round_so_a_halted_crew_has_no_duplicate_rounds():
+    battle, crews, clock = build()
+    battle.start()
+    crews["crew-a"].executor.chain["USDC"] -= 5 * UNIT
+    for _ in range(4):
+        battle.run_round()
+    rounds = [s["round"] for s in battle.snapshots("crew-a")]
+    assert rounds == [0, 1, 2, 3, 4]  # halted at round 1, still one snapshot per battle round
+
+
+def test_settlement_values_at_the_prices_frozen_when_the_window_closed():
+    battle, crews, clock = build()
+    battle.start()
+    script_buy(crews["crew-a"], 100 * UNIT)
+    battle.run_round()
+    clock.t = battle.rules.end_time
+    battle.end()
+    frozen = dict(battle.close_prices["prices"])
+    battle.market.tick()  # the price moves while the creator waits
+    battle.market.tick()
+    res = battle.settle()
+    assert res.valuation_prices == frozen
+    assert battle.dump()["close_prices"]["prices"] == frozen
+
+
+def test_resync_lets_a_halted_crew_trade_again_but_never_credits_an_inflow():
+    battle, crews, clock = build()
+    battle.start()
+    crews["crew-a"].executor.chain["USDC"] += 5 * UNIT  # someone (even the crew's own captain) sends tokens to the executor
+    battle.run_round()
+    assert battle.crews["crew-a"].runner.state()["halted"]
+    battle.resync("crew-a")
+    st = battle.crews["crew-a"].runner.state()
+    assert not st["halted"] and not battle.mismatches
+    assert int(st["portfolio"]["balances"]["USDC"]) == 10_000 * UNIT  # books did not rise by the 5 USDC
+    script_buy(crews["crew-a"], 100 * UNIT)
+    battle.run_round()
+    assert len(crews["crew-a"].executor.submitted) == 1 and not battle.crews["crew-a"].runner.state()["halted"]
+    with pytest.raises(BattleError):
+        battle.resync("crew-a")  # no longer halted
+    clock.t = battle.rules.end_time
+    battle.end()
+    res = battle.settle()
+    assert res.crews["crew-a"].final_balances["USDC"] == 10_000 * UNIT - 100 * UNIT  # the 5 USDC donation was never credited
+
+
+def test_resync_absorbs_a_loss_the_books_missed():
+    battle, crews, clock = build()
+    battle.start()
+    crews["crew-a"].executor.chain["USDC"] -= 5 * UNIT
+    battle.run_round()
+    battle.resync("crew-a")
+    st = battle.crews["crew-a"].runner.state()
+    assert int(st["portfolio"]["balances"]["USDC"]) == 10_000 * UNIT - 5 * UNIT

@@ -163,10 +163,14 @@ export default function Arena() {
             <span className="uppercase tracking-wider">Your move, creator</span>
             {next ? <button className="btn btn-primary !py-1" onClick={() => act(next.path)}>{next.label}</button>
               : <span className="text-sm text-line">Start unlocks when both crews have joined.</span>}
+            {st.key === "live" && crews.map((c, i) => P[i]?.halted && (
+              <button key={c.id} className="btn btn-ghost !py-1" onClick={() => act(`crews/${c.id}/resync`)}
+                title="Rebase this crew's books to its on-chain balances so it can trade again. Tokens that arrived without a trade are not credited.">Resync {c.name}</button>))}
             {st.key === "live" && <button className="btn btn-ghost !py-1" aria-pressed={auto} onClick={() => setAuto(!auto)} title="Runs a round every 3 seconds">{auto ? "Stop auto-run" : "Auto-run rounds"}</button>}
           </div>);
       })()}
       {err && <p className="gl-alert" role="alert">{err}</p>}
+      {!!b.rounds_missed && b.rounds_missed > 0 && <p className="text-xs text-line" role="note">{b.rounds_missed} round{b.rounds_missed > 1 ? "s" : ""} did not run: rounds only advance while someone has the arena open, and the chain stops trading at the deadline.</p>}
 
       {/* Lifecycle panels */}
       {phase === "LOBBY" && (
@@ -262,7 +266,7 @@ export default function Arena() {
                 {ec && ec.entries.length ? (<>
                   <div className="num">{hbar(ec.net_tinybar)} HBAR net <span className="text-xs text-line">({hbar(ec.revenue_tinybar)} in, {hbar(ec.cost_tinybar)} out)</span></div>
                   {ec.entries.slice(-5).reverse().map((e, j) => (<div key={j} className="num text-xs text-line">{e.agent} {e.direction === "REVENUE" ? "+" : "-"}{hbar(e.amount_tinybar)} · {e.purpose}
-                    {e.hashscan_url && <> · <a className="gl-link" href={e.hashscan_url} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
+                    {httpUrl(e.hashscan_url ?? undefined) && <> · <a className="gl-link" href={httpUrl(e.hashscan_url ?? undefined)!} target="_blank" rel="noreferrer">HashScan</a></>}</div>))}
                 </>) : <div className="text-sm text-line">No agent payments. Only crews whose Navigator has a Hedera account (the demo crew Red Tide) run a business.</div>}
               </div>); })}</div>
                       <h3 className="headline px-3 text-2xl">ENS identity</h3>
