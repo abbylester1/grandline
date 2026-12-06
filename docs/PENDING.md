@@ -82,7 +82,7 @@ Uniswap and ENS qualification text was cut off on the page read; re-check the pr
 - [x] ENSIP-31 `payment-preference` set on both crew names (USDC on Base Sepolia), read by the API and shown in the ENS tab.
 - [ ] ENSIP-25: needs an ERC-8004 registry on Sepolia (unconfirmed) and an agent entry per agent. ENSIP-28: needs ERC-1271 on the executors, or a plain wallet account with an EIP-712 consent signature. Both specs are drafts.
 - [ ] MCP or A2A endpoint record (only `agent-endpoint[web]` exists).
-- [ ] Update `grandline_ens/writer.py` for ENSv2 (it still prints v1 commands) and its test.
+- [x] `grandline_ens/writer.py` rewritten for ENSv2: one `multicall` of `setText`/`setData` per name on the shared resolver, byte-identical to the Red Tide txs sent on Sepolia (sha256-pinned in the test). Names, subregistries and subnames are still made with the ENS CLI.
 - [ ] README ENS section with links to the names and code lines.
 - [ ] Commit the ENS code changes (reader, API endpoint, UI tab); nothing committed yet.
 - Reference specs: ENSIP-25, 26, 28, 31; ENSv2 docs.
