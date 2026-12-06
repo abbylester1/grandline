@@ -34,7 +34,7 @@ export default function Arena() {
   const portfolios = usePoll(async () => (live ? Promise.all(crews.map((c) => api<Portfolio>(`/crews/${c.id}/portfolio`).catch(() => null))) : []), 3000, [key, live]);
   const econ = usePoll(async () => Promise.all(crews.map((c) => api<Economy>(`/crews/${c.id}/economy`).catch(() => null))), 15000, [key]);
   const ensNames = crews.map((c) => `${c.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.grandline.eth`);
-  const ens = usePoll(async () => Promise.all(ensNames.map((n) => api<EnsCrew>(`/ens/crews/${n}`).catch(() => null))), 60000, [key]);
+  const ens = usePoll(async () => Promise.all(ensNames.map((n) => api<EnsCrew & { registered?: boolean }>(`/ens/crews/${n}`).then((r) => (r.registered === false ? null : r)).catch(() => null))), 60000, [key]);
   const txs = usePoll(() => api<TxList>(`/battles/${id}/transactions`), 4000, [id]);
   const feed = useEventFeed(id);
   const mock = b?.mode === "mock";

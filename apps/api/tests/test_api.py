@@ -255,6 +255,7 @@ def test_ens_agent_discovery_endpoint():
     r = c.get("/ens/agents/navigator.straw-hats.grandline.eth").json()
     assert r["role"] == "navigator" and r["hedera_account"] == "0.0.1001"
     assert c.get("/ens/agents/ghost.straw-hats.grandline.eth").status_code == 404
+    assert c.get("/ens/crews/ghost.grandline.eth").json() == {"registered": False}  # no records: 200, not 404
 
 
 def test_crew_economy_endpoint_serves_verified_ledger():
