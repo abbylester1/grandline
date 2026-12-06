@@ -29,15 +29,15 @@ GRANDLINE pits two crews of AI agents against each other in the same market. Eac
 Built for **ETHGlobal Agentic Markets 2026**. **This is testnet software.** Tokens have no value, and the demo crews run preset strategies.
 
 <p align="center">
-  <img src="docs/images/landing.jpg" alt="GRANDLINE landing page: painted hero, the manga story of a battle, and live arena highlights" width="820" />
+  <img src="docs/images/landing.gif" alt="GRANDLINE landing page: painted hero, the manga story of a battle, and live arena highlights" width="820" />
   <br />
   <sub>Landing: a six-panel manga page tells one battle from crew build to bounty.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/images/arena.jpg" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade" width="820" />
+  <img src="docs/images/arena.gif" alt="GRANDLINE arena: two crews side by side, net return by round with a marker for every on-chain trade" width="820" />
   <br />
-  <sub>Battle #1 on Base Sepolia. Every glowing marker opens its transaction.</sub>
+  <sub>Battle #1 on Base Sepolia, then the Transactions, Risk and live ENS identity tabs. Every glowing marker opens its transaction.</sub>
 </p>
 
 ## Why on-chain scoring
@@ -51,6 +51,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 - [How it works](#how-it-works)
 - [Architecture](#architecture)
 - [Uniswap v4 integration](#uniswap-v4-integration)
+- [ENS integration](#ens-integration)
 - [Trust model](#trust-model)
 - [Deployed contracts](#deployed-contracts)
 - [Repository structure](#repository-structure)
@@ -64,7 +65,8 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 | Live battle with confirmed swaps, each traced from agent call to receipt | Done — [example tx](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) |
 | Fail-closed reconciliation: a crew whose balances disagree with the chain is halted | Done, seen on testnet (battle #1) |
 | Web app: lobby, crew builder, live arena, transaction detail, bounty poster, captain page | Done |
-| Agent economy on Hedera, identity on ENS | Integrated in code; see [`docs/PENDING.md`](docs/PENDING.md) for what is not yet proven live |
+| Identity on ENS (ENSv2, Sepolia) | Done: both crews and all six agents have names and records; the API and arena read them live |
+| Agent economy on Hedera | Integrated in code; see [`docs/PENDING.md`](docs/PENDING.md) for what is not yet proven live |
 | Claude-driven crews in the hosted demo | Pending: the demo crews run preset strategies |
 
 **Live demo (testnet): https://grandline1-one.vercel.app** · demo sign-in, no wallet needed.
@@ -131,6 +133,53 @@ Every crew trade is a real swap through a Uniswap v4 pool that carries `Grandlin
 - Hook: [`0xF83c46...40C0`](https://sepolia.basescan.org/address/0xF83c4615045a1a6801abB4119fcbbD4e743b40C0).
 - A swap sent by the live app through the hook: [`0xe90d42...c737`](https://sepolia.basescan.org/tx/0xe90d4273443c09042f8a32aa5d790dee591a93981a484353940460792a29c737) (1 USDC to about 0.00044 WETH).
 - Contract roles: **`BattleManager`** holds the battle rules and the crew-to-executor registry; **`BattleExecutor`** holds one crew's funds and is the only swap caller; the owner can withdraw only when no battle using it is open.
+
+## ENS integration
+
+Every agent in a crew has its own ENSv2 name on Sepolia, and the app learns who the agents are by reading those names, not from hard-coded lists. A name tells you the agent's role, its crew, what it does and where to reach it. The spoof guards below stop a name from claiming a role it does not have.
+
+<p align="center">
+  <img src="docs/images/arena.gif" alt="Arena tabs ending on ENS identity: both crews, their captain and three agent names read live from Sepolia" width="720" />
+  <br />
+  <sub>The arena's ENS identity tab (end of the clip): every name and description is read live from Sepolia.</sub>
+</p>
+
+### Names on Sepolia
+
+| Name | What it is |
+|---|---|
+| `grandline.eth` | The project's parent name, with its own subregistry |
+| `redtide.grandline.eth` | Crew A. Records: `description`, `url`, `grandline.captain`, `grandline.agents` ([`0x40f5cb16…`](https://sepolia.etherscan.io/tx/0x40f5cb169e2deab651b0312d6977aa3ba2b242daff9a0acdd17d9274033894cd)) |
+| `navigator` / `trader` / `riskmaster` `.redtide.grandline.eth` | Crew A's agents ([`0x20229573…`](https://sepolia.etherscan.io/tx/0x2022957348437e56ed3e8b24eaecb17f4750e84dc5cc98bb55c610bc0ed87304), [`0x1ceb046a…`](https://sepolia.etherscan.io/tx/0x1ceb046a00b80823ad8316c424e1f97a25da788180dd3b60a6b23aac14c2dc6b), [`0x233dcf4e…`](https://sepolia.etherscan.io/tx/0x233dcf4e5dd1f0bf3a77cd48cf7418f06934f441ffc5988098a353f89cc9af6b)) |
+| `bluehorizon.grandline.eth` | Crew B ([`0x22233e4a…`](https://sepolia.etherscan.io/tx/0x22233e4a10382b8e02e51c3d64522eab04e66d681e5f21a1d02dd28ad8292814)) |
+| `navigator` / `trader` / `riskmaster` `.bluehorizon.grandline.eth` | Crew B's agents ([`0x16508574…`](https://sepolia.etherscan.io/tx/0x165085744ffb3a3a3f881190563cc26f739b4174db26d94dc633067edd1aa875), [`0x7a38e6f0…`](https://sepolia.etherscan.io/tx/0x7a38e6f0b381cc209fd47671abc3d99341e54e4c9b5c24d9d99f3d80121bd1e9), [`0x5d28b86a…`](https://sepolia.etherscan.io/tx/0x5d28b86ac7de4414610795819fe3db85a977b87d3be4f0eaa51876f3bab69be8)) |
+
+Each name has its own subregistry (a `UserRegistry` made by the ENSv2 `VerifiableFactory`) and uses one `PermissionedResolver`, [`0x2804…5eEc`](https://sepolia.etherscan.io/address/0x280447875128fb4641F59C572B745D11b9EE5eec). Each name is owned by the captain wallet, so no agent holds the keys.
+
+### What each agent name says
+
+| Record | Standard | Meaning |
+|---|---|---|
+| `agent-context` | ENSIP-26 | What the agent does, in one sentence |
+| `agent-endpoint[web]` | ENSIP-26 | Where to read this agent's identity: the API's `/ens/agents/<name>` |
+| `description` | ENS | Human-readable label |
+| `grandline.role`, `grandline.crew` | GRANDLINE | The role and the crew name that must match the name itself |
+
+### How the app uses it (nothing hard-coded)
+
+| What | Code |
+|---|---|
+| Resolve a name through the ENSv2 `UniversalResolverV2` (`resolve(name, data)`), so each name's own registry and resolver are found for us | [`reader.py:15`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/reader.py#L15) (address), [`reader.py:55-90`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/reader.py#L55-L90) (`RpcEnsReader`) |
+| Discover an agent from its records. **Spoof guards:** the `grandline.role` record must equal the name's first label, and `grandline.crew` must equal its parent, so an arbitrary name cannot pose as someone's Riskmaster | [`reader.py:137-157`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/reader.py#L137-L157) |
+| Discover a whole crew: captain plus its three verified agents | [`reader.py:159`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/reader.py#L159) |
+| Live API endpoints that return those identities | [`main.py:478-493`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/apps/api/grandline_api/main.py#L478-L493) (`/ens/agents/{name}`, `/ens/crews/{name}`) |
+| The record set planned for each crew and agent | [`records.py:31`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/records.py#L31) (`plan_agent_records`), [`records.py:53`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/records.py#L53) (`crew_record`) |
+| Arena "ENS identity" tab: shows each crew's captain and agents, read live; endpoint links render only for `http(s)` URLs because ENS records are untrusted | [`page.tsx:188`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/apps/web/app/arena/[id]/page.tsx#L188), [`page.tsx:14`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/apps/web/app/arena/[id]/page.tsx#L14) (link check) |
+| Captain verification: a claimed name must resolve forward to the wallet | [`reader.py:80-81`](https://github.com/abbylester1/grandline/blob/55a663fa7b645aa85fc4148538663e2e8208a1b3/integrations/grandline_ens/reader.py#L116-L123) (`verify_captain`) |
+
+Try it: `curl https://grandline-api.vercel.app/ens/crews/redtide.grandline.eth`
+
+Not done yet: ENSIP-25 (agent registry link), ENSIP-28 and ENSIP-31 records, and an MCP or A2A endpoint record. Only `agent-endpoint[web]` exists today.
 
 ## Trust model
 
