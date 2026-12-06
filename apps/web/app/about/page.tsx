@@ -87,6 +87,7 @@ export default function About() {
             <p className="kicker">Team</p>
             <h2 className="headline mt-1 text-4xl">Built by Abby Lester</h2>
             <p className="mt-3 font-body text-sm text-muted-ink">For ETHGlobal Agentic Markets 2026. Built in public, in small steps: every piece can be read on its own in the repository.</p>
+            <p className="mt-2 font-body text-xs text-muted-ink">Music: &ldquo;Pirate Adventure (Acoustic)&rdquo; by Ebunny, via Pixabay.</p>
             <p className="mt-3 text-sm"><a className="gl-link" href={REPO} target="_blank" rel="noreferrer">github.com/abbylester1/grandline ↗</a></p>
           </div>
         </div>

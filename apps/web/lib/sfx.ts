@@ -8,9 +8,24 @@ const subs = new Set<() => void>();
 let ctx: AudioContext | null = null;
 
 export const soundOn = () => typeof window !== "undefined" && localStorage.getItem(KEY) === "on";
+// Background music: one looped track, only while sound is on and the tab is visible.
+let music: HTMLAudioElement | null = null;
+function syncMusic() {
+  if (typeof window === "undefined") return;
+  if (!soundOn() || document.hidden) return void music?.pause();
+  if (!music) { music = new Audio("/music.mp3"); music.loop = true; music.volume = 0.18; }
+  // Autoplay can be blocked on reload; retry on the first click or key.
+  music.play().catch(() => addEventListener("pointerdown", syncMusic, { once: true }));
+}
+if (typeof window !== "undefined") {
+  document.addEventListener("visibilitychange", syncMusic);
+  syncMusic();
+}
+
 export function setSound(on: boolean) {
   localStorage.setItem(KEY, on ? "on" : "off");
   if (on) play("stamp");
+  syncMusic();
   subs.forEach((f) => f());
 }
 export function useSound() {
