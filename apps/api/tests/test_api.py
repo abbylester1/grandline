@@ -329,3 +329,10 @@ def test_accounts_are_limited_in_open_battles_and_crews(ctx):
     for i in range(MAX_CREWS):
         assert c.post("/crews", json={"crew_name": f"c{i}"}, headers=H("did:spammer")).status_code == 201
     assert c.post("/crews", json={"crew_name": "one too many"}, headers=H("did:spammer")).status_code == 429
+
+
+def test_finalize_chain_is_creator_only_and_needs_a_settled_battle(ctx):
+    c, _ = ctx
+    bid = c.post("/battles", json=BATTLE, headers=H("did:alice")).json()["id"]
+    assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:bob")).status_code == 403
+    assert c.post(f"/battles/{bid}/finalize-chain", headers=H("did:alice")).status_code == 409

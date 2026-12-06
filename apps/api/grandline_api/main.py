@@ -195,7 +195,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         s.rpush(f"battle_events:{FEED}:{row['id']}", lifecycle(row["id"], "battle_settling", "Trading closed; settling", app.state.clock()))
         s.set(f"battle:{row['id']}", row)
 
-    def finish(s: Store, row: dict, eng: Battle) -> dict:
+    def finish(s: Store, row: dict, eng: Battle, chain: bool = False) -> dict:
         res = eng.settle()
         save_engine(s, row, eng)
         row["status"], row["winner_crew_id"] = "COMPLETED", res.winner
@@ -207,8 +207,10 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             bc["final_balance"] = str(res.crews[bc["crew_id"]].final_balances.get("USDC", 0))
         s.rpush(f"battle_events:{FEED}:{row['id']}", lifecycle(row["id"], "battle_completed", "Final valuation done; winner decided",
                                                         app.state.clock(), {"winner": res.winner}))
-        chain_finalize(row)
-        s.set(f"battle:{row['id']}", row)
+        s.set(f"battle:{row['id']}", row)  # the result is saved before any chain call, so a slow or failed one cannot lose it
+        if chain:
+            chain_finalize(row)
+            s.set(f"battle:{row['id']}", row)
         return row["result"]
 
     def chain_finalize(row: dict) -> None:
@@ -342,17 +344,24 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     # ---------- battles ----------
     @app.post("/battles", status_code=201)
     def create_battle(body: BattleCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
-        open_now = [r for r in (s.get(f"battle:{b}") for b in s.lrange(f"creator_battles:{user['id']}"))
-                    if r and r["status"] != "COMPLETED"]
-        if len(open_now) >= MAX_OPEN_BATTLES:
-            raise HTTPException(429, f"you already have {MAX_OPEN_BATTLES} unfinished battles; finish one first")
-        bid = s.incr("seq:battle")
-        row = {"id": bid, "creator_id": user["id"], "status": "CREATED", "chain_id": body.chain_id, "pool_id": body.pool_id,
-               "starting_capital": str(body.starting_capital_usdc * UNIT), "start_time": None, "end_time": None,
-               "risk_configuration": body.model_dump(), "winner_crew_id": None, "result": None, "crews": []}
-        s.set(f"battle:{bid}", row)
+        qkey = f"lock:quota:{user['id']}"  # the count and the append are one step, so parallel requests cannot slip past the cap
+        qtoken = s.acquire(qkey, 10)
+        if not qtoken:
+            raise HTTPException(409, "busy, retry")
+        try:
+            open_now = [r for r in (s.get(f"battle:{b}") for b in s.lrange(f"creator_battles:{user['id']}"))
+                        if r and r["status"] != "COMPLETED"]
+            if len(open_now) >= MAX_OPEN_BATTLES:
+                raise HTTPException(429, f"you already have {MAX_OPEN_BATTLES} unfinished battles; finish one first")
+            bid = s.incr("seq:battle")
+            row = {"id": bid, "creator_id": user["id"], "status": "CREATED", "chain_id": body.chain_id, "pool_id": body.pool_id,
+                   "starting_capital": str(body.starting_capital_usdc * UNIT), "start_time": None, "end_time": None,
+                   "risk_configuration": body.model_dump(), "winner_crew_id": None, "result": None, "crews": []}
+            s.set(f"battle:{bid}", row)
+            s.rpush(f"creator_battles:{user['id']}", bid)
+        finally:
+            s.release(qkey, qtoken)
         s.rpush("battles", bid)
-        s.rpush(f"creator_battles:{user['id']}", bid)
         return {"id": bid, "status": row["status"]}
 
     @app.post("/battles/{battle_id}/crews")
@@ -425,6 +434,18 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                 raise HTTPException(409, str(exc))
         return {"id": battle_id, "status": row["status"]}
 
+    @app.post("/battles/{battle_id}/finalize-chain")
+    def finalize_chain(battle_id: int, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        """Creator retry for the on-chain close after settlement (never run from public reads, which hold no admin rights)."""
+        with battle_lock(s, battle_id, wait=True):
+            row = battle_or_404(s, battle_id)
+            require_creator(row, user)
+            if row["status"] != "COMPLETED":
+                raise HTTPException(409, "settle the battle first")
+            chain_finalize(row)
+            s.set(f"battle:{battle_id}", row)
+        return {"id": battle_id, "chain_finalize": row.get("chain_finalize")}
+
     @app.post("/battles/{battle_id}/crews/{crew_id}/resync")
     def resync_crew(battle_id: int, crew_id: str, s: Store = Depends(get_store), user: dict = Depends(current_user)):
         """Un-halt a crew whose books drifted from the chain: rebase them to the on-chain balances."""
@@ -446,7 +467,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             require_creator(row, user)
             eng = open_engine(s, row)
             try:
-                return finish(s, row, eng)
+                return finish(s, row, eng, chain=True)
             except SettlementBlocked as exc:
                 save_engine(s, row, eng)  # keep the HALTED state the failed reconciliation recorded
                 raise HTTPException(409, f"settlement blocked: {exc}")
