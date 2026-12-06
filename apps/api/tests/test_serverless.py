@@ -184,3 +184,13 @@ def test_wallet_change_frees_the_old_wallet():
     assert store.get(f"user:{uid}")["ens_name"] is None
     wallet["addr"] = "0xold"  # freed, so another account may now link it
     assert c.post("/crews", json={"crew_name": "B"}, headers=H("did:bob")).status_code == 201
+
+
+def test_demo_factory_gives_each_crew_its_chosen_preset_and_falls_back_by_seat():
+    rules = BattleRules(battle_id=1, status=BattleStatus.ACTIVE, start_time=T0, end_time=T0 + timedelta(seconds=3600),
+                        allowed_tokens=frozenset(["WETH", "USDC"]), pool_id="0xpool", max_trade_amount=500 * UNIT,
+                        max_slippage_bps=100, max_drawdown_bps=2000, max_daily_loss_bps=1500, quote_ttl_seconds=30)
+    f = DemoFactory(seed=11, strategy_of={"A": "cautious"}.get)
+    eng = f.build(rules, ["A", "B"], {"USDC": 10_000 * UNIT, "WETH": 0}, Clock())
+    assert eng.crews["A"].runner.deps.llm.preset.key == "cautious"
+    assert eng.crews["B"].runner.deps.llm.preset.key == "contrarian"  # no choice: seat 2 default

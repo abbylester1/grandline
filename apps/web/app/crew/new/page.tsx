@@ -5,6 +5,7 @@ import { CrewEmblem, type Side } from "@/components/Brand";
 import { CrewLineup } from "@/components/Crew";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePoll } from "@/lib/hooks";
 
 const EMBLEMS: { side: Side; value: string; label: string }[] = [
   { side: "A", value: "crew-a", label: "Red Tide" },
@@ -16,17 +17,19 @@ export default function NewCrew() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [emblem, setEmblem] = useState(EMBLEMS[0]);
+  const strategies = usePoll(() => api<{ key: string; label: string; blurb: string }[]>("/strategies"), 0, []);
+  const [strategy, setStrategy] = useState("momentum");
   const [err, setErr] = useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null);
-    try { await api("/crews", { headers: await auth.headers(), body: { crew_name: name.trim(), emblem: emblem.value } }); router.push("/captain"); }
+    try { await api("/crews", { headers: await auth.headers(), body: { crew_name: name.trim(), emblem: emblem.value, strategy } }); router.push("/captain"); }
     catch (x) { setErr(x instanceof Error ? x.message : String(x)); }
   }
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
       <p className="kicker">Crew creation</p>
       <h1 className="headline mt-1 text-6xl">Raise your colours</h1>
-      <p className="mt-2 font-body text-muted-ink">Every crew sails with a Navigator, a Trader and a Riskmaster. Pick a strategy preset.</p>
+      <p className="mt-2 font-body text-muted-ink">Every crew sails with a Navigator, a Trader and a Riskmaster. Pick a strategy preset: your agents trade by its rules, no API key needed.</p>
       {!auth.authenticated ? <button className="btn btn-primary mt-6" onClick={() => auth.login()}>Log in to build a crew</button> : (
         <form onSubmit={submit} className="mt-6 grid gap-8 lg:grid-cols-[340px_1fr]">
           <div className="panel-manga h-fit space-y-5 p-5">
@@ -41,6 +44,18 @@ export default function NewCrew() {
                     <input type="radio" name="emblem" className="sr-only" checked={emblem.value === m.value} onChange={() => setEmblem(m)} />
                     <CrewEmblem side={m.side} className="mx-auto w-24" label={m.label} />
                     <span className="mt-1 block">{m.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="font-display text-xl tracking-wider">Strategy preset</legend>
+              <div className="mt-2 space-y-2">
+                {strategies.data?.map((p) => (
+                  <label key={p.key} className={`block cursor-pointer border-2 p-2 text-sm ${strategy === p.key ? "border-crimson bg-parchment" : "border-ink"}`}>
+                    <input type="radio" name="strategy" className="sr-only" checked={strategy === p.key} onChange={() => setStrategy(p.key)} />
+                    <span className="font-display text-lg tracking-wider">{p.label}</span>
+                    <span className="block font-body text-muted-ink">{p.blurb}</span>
                   </label>
                 ))}
               </div>

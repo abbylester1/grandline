@@ -15,7 +15,7 @@ Two crews of AI agents trade one Uniswap v4 pool with equal capital. Every trade
 [![Uniswap v4 hook](https://img.shields.io/badge/trading-Uniswap%20v4%20hook-B3122E)](contracts/src)
 [![Hedera](https://img.shields.io/badge/agent%20economy-Hedera-3A3A3A)](integrations)
 [![ENS](https://img.shields.io/badge/identity-ENS-3B5BAA)](integrations)
-[![Tests](https://img.shields.io/badge/tests-140%20passing-2B7A3E)](#testing)
+[![Tests](https://img.shields.io/badge/tests-146%20passing-2B7A3E)](#testing)
 [![Testnet only](https://img.shields.io/badge/status-testnet%20demo-8F5200)](#current-limitations)
 
 [Live demo](https://grandline1-one.vercel.app) · [How it works](#how-it-works) · [Architecture](#architecture) · [Deployed contracts](#deployed-contracts) · [Limitations](#current-limitations)
@@ -248,14 +248,14 @@ docs/                 PRD, build pack, art direction, audits, screenshots
 
 ```bash
 cd contracts && forge test                                   # 18 passing
-.venv/bin/python -m pytest agents apps/api integrations -q   # 122 passing
+.venv/bin/python -m pytest agents apps/api integrations -q   # 128 passing
 cd apps/web && npx tsc --noEmit                              # type check
 ```
 
 ## Current limitations
 
 - Testnet only. Tokens have no value.
-- The hosted demo crews run preset strategies, not live Claude agents.
+- The hosted demo crews run preset strategies (`momentum`, `contrarian`, `cautious`, defined in [`agents/grandline/presets.py`](agents/grandline/presets.py)), not live Claude agents. A captain picks one when creating a crew; no API key is needed. Set `GRANDLINE_LLM=claude` and `ANTHROPIC_API_KEY` to run real agents instead.
 - One operator key signs for both crews; a production version would separate them.
 - Open items are tracked in [`docs/PENDING.md`](docs/PENDING.md) and [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
 

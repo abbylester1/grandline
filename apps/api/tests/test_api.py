@@ -288,3 +288,13 @@ def test_me_list_and_mock_mode_flag(ctx):
     assert lst[0]["id"] == bid and [x["name"] for x in lst[0]["crew_details"]] == ["Straw Hats", "Black Ink"]
     d = c.get(f"/battles/{bid}").json()
     assert d["mode"] == "mock" and d["creator_id"] == 1 and d["crew_details"][1]["captain"]["id"] == 2
+
+
+def test_crew_strategy_is_validated_stored_and_listed(ctx):
+    c, _ = ctx
+    assert [p["key"] for p in c.get("/strategies").json()] == ["momentum", "contrarian", "cautious"]
+    bad = c.post("/crews", json={"crew_name": "X", "strategy": "yolo"}, headers=H("did:alice"))
+    assert bad.status_code == 422
+    ok = c.post("/crews", json={"crew_name": "Slow", "strategy": "cautious"}, headers=H("did:alice"))
+    assert ok.status_code == 201
+    assert c.post("/crews", json={"crew_name": "Default"}, headers=H("did:alice")).status_code == 201
