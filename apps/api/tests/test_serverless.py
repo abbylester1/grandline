@@ -244,3 +244,20 @@ def test_resync_is_creator_only_and_refuses_a_crew_that_is_not_halted():
     a.post(f"/battles/{bid}/start", headers=H("did:alice"))
     assert a.post(f"/battles/{bid}/crews/{c1}/resync", headers=H("did:bob")).status_code == 403
     assert a.post(f"/battles/{bid}/crews/{c1}/resync", headers=H("did:alice")).status_code == 409
+
+
+def test_reads_of_an_overdue_battle_survive_a_failing_market():
+    """protects: auto close/settle never turns a public read into a 500.
+    fails_when: the market or chain raises while the engine is rebuilt for an overdue battle and the error escapes."""
+    clock = Clock()
+    a, b = two_instances(MemoryStore(), clock)
+    bid, _, _ = setup_battle(a)
+    a.post(f"/battles/{bid}/start", headers=H("did:alice"))
+    from grandline_api.dev import DemoFactory
+
+    def boom(*args, **kw):
+        raise ConnectionError("pool price is at its limit: no liquidity left to trade against")
+    b.app.state.factory.build = boom
+    clock.t = T0 + timedelta(seconds=3601)
+    for path in (f"/battles/{bid}", f"/battles/{bid}/events", f"/battles/{bid}/leaderboard"):
+        assert b.get(path).status_code == 200
