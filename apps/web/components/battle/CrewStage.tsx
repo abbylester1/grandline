@@ -1,5 +1,5 @@
 "use client";
-import { Character, CrewEmblem, Emblem, FACTION, type Role, type Side } from "../Brand";
+import { Character, CrewEmblem, Emblem, type Role, type Side } from "../Brand";
 import { fmtPct, fmtUsd, type CrewDetail, type Portfolio } from "@/lib/api";
 import { STAGE, type ActionView } from "@/lib/battle";
 import { useEffect } from "react";
@@ -45,8 +45,8 @@ export function AgentFlow({ action, side }: { action?: ActionView; side: Side })
   );
 }
 
-export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, startNav }: {
-  crew: CrewDetail; side: Side; portfolio: Portfolio | null; action?: ActionView; fresh: boolean;
+export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, startNav, mock }: {
+  mock?: boolean; crew: CrewDetail; side: Side; portfolio: Portfolio | null; action?: ActionView; fresh: boolean;
   onInspect: (a: ActionView) => void; startNav?: number;
 }) {
   const ret = portfolio?.net_return_pct;
@@ -62,16 +62,16 @@ export function CrewStage({ crew, side, portfolio, action, fresh, onInspect, sta
       <header className="gl-crew-zone__head">
         <CrewEmblem side={side} label={crew.name} className="h-14 w-14 shrink-0" />
         <div className="min-w-0">
-          <div className="gl-crew-zone__faction">{FACTION[side]} · Crew {side}</div>
+          <div className="gl-crew-zone__faction">Crew {side}</div>
           <h2 className="headline truncate text-3xl">{crew.name}</h2>
         </div>
       </header>
       <div className="gl-nav-box" aria-live="polite">
-        <div className="text-xs uppercase tracking-wider text-line">Portfolio value · checked on-chain</div>
+        <div className="text-xs uppercase tracking-wider text-line">Portfolio value · {mock ? "simulated" : "checked on-chain"}</div>
         <div key={portfolio?.nav ?? "none"} className="num gl-tick text-3xl">{fmtUsd(portfolio?.nav)}</div>
         <div className={`num ${ret == null ? "" : ret >= 0 ? "text-up-dark" : "text-down-dark"}`}>{fmtPct(ret)} net return
           {startNav != null && <span className="text-xs text-line"> · from {fmtUsd(startNav)}</span>}</div>
-        <div className="num text-xs text-line">{last ? `valued ${new Date(last.timestamp).toLocaleTimeString()} · round ${last.round}` : "not valued yet"}</div>
+        <div className="num text-xs text-line">{last ? `valued ${new Date(last.timestamp).toLocaleTimeString()}` : "not valued yet"}</div>
         {portfolio?.halted && <div className="gl-halt" role="status">This crew stopped trading: its books did not match the chain. That is the safety check working. At the end it is scored from its on-chain balances.</div>}
       </div>
       <div key={latest?.event_id ?? "none"} className={`gl-banner relative ${motion}`} role="status">

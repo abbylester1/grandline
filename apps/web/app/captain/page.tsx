@@ -11,6 +11,17 @@ import { COPY, friendly } from "@/lib/messages";
 type Profile = { record: { battles: number; wins: number; best_net_return_pct: number | null } };
 type HistoryRow = { battle: BattleSummary; crewName: string; won: boolean; ret: number | null };
 
+/** One clear next move, from what the captain has and where their battles are. */
+function NextStep({ crews, history }: { crews: number; history: HistoryRow[] }) {
+  const open = history.find((h) => h.battle.status !== "COMPLETED");
+  const [label, text, href] = crews === 0 ? ["Build your first crew", "You need a crew before you can battle.", "/crew/new"]
+    : !open ? ["Join or create a battle", history.length ? "Your battles are finished. Start another." : "Your crew is ready. Pick a battle in the lobby or create one.", "/lobby"]
+    : open.battle.status === "CREATED" ? ["Open your battle", open.battle.crew_details.length < 2 ? `Battle #${open.battle.id} is waiting for an opponent.` : `Battle #${open.battle.id} is waiting to start.`, `/arena/${open.battle.id}`]
+    : open.battle.status === "ACTIVE" ? ["Watch it live", `Battle #${open.battle.id} is running.`, `/arena/${open.battle.id}`]
+    : ["Open your battle", `Battle #${open.battle.id} is ${open.battle.status.toLowerCase().replace("_", " ")}.`, `/arena/${open.battle.id}`];
+  return <div className="panel mt-4 flex flex-wrap items-center gap-3 p-3"><span className="kicker">Next step</span><span className="text-sm">{text}</span><Link className="btn btn-primary !py-1 text-sm" href={href}>{label}</Link></div>;
+}
+
 const stateText = (b: BattleSummary) =>
   b.status === "CREATED" ? (b.crew_details.length < 2 ? "Waiting for opponent" : "Created")
   : b.status === "CREWS_REGISTERED" ? "Ready to start" : b.status === "ACTIVE" ? "Live" : b.status === "SETTLING" ? "Settling" : "Complete";
@@ -61,7 +72,7 @@ export default function CaptainPage() {
         </div>
         <div>
           <p className="kicker">Captain</p>
-          <h1 className="headline mt-1 break-words text-6xl">{m?.ens_name ?? m?.display_name ?? "Captain"}</h1>
+          <h1 className="headline mt-1 break-words text-6xl">{m?.ens_name ?? m?.display_name ?? (firstCrew ? `Captain of ${firstCrew.name}` : m ? `Captain #${m.id}` : "Captain")}</h1>
           <dl className="mt-2 grid gap-1 text-sm">
             <div className="flex gap-2"><dt className="w-16 text-slate">ENS</dt><dd className="num">{m?.ens_name ?? "not linked"}</dd></div>
             <div className="flex gap-2"><dt className="w-16 text-slate">Wallet</dt><dd className="num" title={m?.wallet_address ?? undefined}>{short(m?.wallet_address)}</dd></div>
@@ -71,9 +82,10 @@ export default function CaptainPage() {
             {([["Completed battles", prof.data?.record.battles], ["Wins", prof.data?.record.wins],
               ["Best return", prof.data?.record.best_net_return_pct == null ? "-" : fmtPct(prof.data.record.best_net_return_pct)],
               ["Bounty", bounty.toLocaleString("en-US")]] as const).map(([l, v]) => (
-              <div key={l} className="terminal p-3"><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>
+              <div key={l} className="terminal p-3" title={l === "Bounty" ? COPY.bountyRule : undefined}><div className="num text-2xl">{v ?? "-"}</div><div className="text-xs uppercase tracking-wider text-slate">{l}</div></div>
             ))}
           </div>
+          <NextStep crews={m?.crews.length ?? 0} history={H} />
           {pending > 0 && <p className="mt-2 text-xs text-slate">Stats count finished battles only. {pending} of your battle{pending > 1 ? "s are" : " is"} not finished yet.</p>}
         </div>
       </div>
