@@ -6,9 +6,9 @@
   HEDERA_TEAM_IDS                      comma list of accounts that never count as external revenue (agent, provider, yours)
 
   python -m grandline_hedera.demo buy                       agent pays the provider, books the COST
-  python -m grandline_hedera.demo invoice <request_id>      prints what an external payer must send (amount, memo)
-  python -m grandline_hedera.demo fulfil <request_id> <tx>  verifies the payer's tx on the mirror node, books REVENUE
-Revenue counts only when the payer is outside HEDERA_TEAM_IDS: someone else sends the HBAR (their own wallet or agent).
+  python -m grandline_hedera.demo invoice <request_id>      prints what a counterparty wallet must send (amount, memo)
+  python -m grandline_hedera.demo fulfil <request_id> <tx>  verifies the counterparty's tx on the mirror node, books REVENUE
+Revenue counts only when the counterparty is outside HEDERA_TEAM_IDS: a counterparty wallet sends the HBAR (not the agent or provider).
 The invoice and the ledger live in a JSON file (--state) so the three steps can run as separate commands.
 """
 from __future__ import annotations
@@ -79,10 +79,10 @@ def run(a, agent, provider, team, mirror, ledger, now) -> None:
                                invoice_ttl=timedelta(days=7))
         inv = seller.create_invoice(a.args[0])  # memo is derived from the request id, so it is the same on every run
         if a.cmd == "invoice":
-            print(f"payer sends {inv.amount_tinybar} tinybar to {inv.pay_to} with memo {inv.memo!r}")
+            print(f"counterparty sends {inv.amount_tinybar} tinybar to {inv.pay_to} with memo {inv.memo!r}")
         else:
             if len(a.args) < 2:
-                raise SystemExit("give the payer's transaction id")
+                raise SystemExit("give the counterparty's transaction id")
             print("insight:", seller.fulfil(a.args[0], a.args[1]))
             print("REVENUE booked:", ledger.entries[-1].hashscan_url)
 
