@@ -6,6 +6,7 @@ dependencies = ["httpx>=0.27", "eth-hash[pycryptodome]", "ens-normalize"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+hedera = ["hiero-sdk-python>=0.3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

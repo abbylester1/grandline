@@ -152,3 +152,32 @@ def test_ledger_refuses_unverified_and_duplicate():
     with pytest.raises(LedgerError):
         l.add(verified=True, **kw)
     assert l.summary() == {"revenue_tinybar": 0, "cost_tinybar": 1, "net_tinybar": -1, "entries": 1}
+
+
+def test_sdk_client_refuses_to_sign_for_an_account_it_has_no_key_for():
+    from grandline_hedera.sdk_client import SdkHedera
+    with pytest.raises(KeyError):
+        SdkHedera({AGENT: "00"}).transfer_hbar(BUYER, AGENT, 1)
+
+
+def test_mirror_node_retries_until_the_transaction_appears():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(404) if len(calls) < 3 else httpx.Response(200, json={"transactions": [{
+            "transaction_id": "0.0.8-1-000000006", "result": "SUCCESS", "nonce": 0, "scheduled": False,
+            "consensus_timestamp": "1.7", "transfers": [{"account": "0.0.9", "amount": 5}]}]})
+    m = HttpMirrorNode(client=httpx.Client(transport=httpx.MockTransport(handler)), attempts=5, delay=0)
+    assert m.get_transaction("0.0.8@1.000000006").received_by("0.0.9") == 5 and len(calls) == 3
+    stuck = HttpMirrorNode(client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404))), attempts=2, delay=0)
+    assert stuck.get_transaction("0.0.8@1.000000006") is None
+
+
+def test_demo_state_round_trips_so_replay_protection_survives_separate_commands(tmp_path):
+    from grandline_hedera.demo import load, save
+    net, ledger, eco = econ()
+    eco.purchase_input(PROVIDER, "market-data", 100_000, "x")
+    save(tmp_path / "s.json", ledger)
+    again = load(tmp_path / "s.json")
+    assert again.cost == 100_000 and again.has(ledger.entries[0].tx_id)

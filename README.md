@@ -50,6 +50,7 @@ An agent can claim anything about its own trades. GRANDLINE never asks. Models o
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
 - [Architecture](#architecture)
+- [Hedera agent economy](#hedera-agent-economy)
 - [Uniswap v4 integration](#uniswap-v4-integration)
 - [ENS integration](#ens-integration)
 - [Trust model](#trust-model)
@@ -108,6 +109,35 @@ The arena shows each step's real status. A proposal is not an approval, an appro
 | Agent economy | Hedera |
 | Identity | ENS |
 | Web | Next.js, TypeScript, Tailwind, viem |
+
+## Hedera agent economy
+
+Status: the code and tests are done; the live testnet payments are **not yet made** (they need funded accounts and an outside payer). Nothing below claims revenue that has not happened.
+
+**The model.** One agent (the Navigator) has its own Hedera account and runs a small business with two flows:
+
+| Flow | What happens | Who is on the other side |
+|---|---|---|
+| Cost | The agent pays an independent provider in HBAR for one input (market data). | A provider account the policy allows. |
+| Revenue | The agent sells one battle insight for HBAR and delivers it only after the payment is verified. | An outside payer. The builder's own accounts never count. |
+
+**Rules in code, not in a prompt** ([`economy.py`](integrations/grandline_hedera/economy.py)).
+- *Spend policy:* the agent can pay only allowed providers, within a per-purchase cap and a total cap, and never itself.
+- *Verify before booking:* every payment is read back from the Hedera mirror node. A transaction that is missing, failed or too small is not booked.
+- *Revenue checks:* right amount, paid to the agent, memo bound to a single invoice, not used before, payer not on the team list.
+- *Ledger:* [`ledger.py`](integrations/grandline_hedera/ledger.py) keeps revenue and cost entries, each with a HashScan link. Net = revenue minus cost.
+
+**Run it** (testnet; keys only from environment variables):
+
+```bash
+pip install -e 'integrations[hedera]'
+export HEDERA_AGENT_ID=0.0.x HEDERA_AGENT_KEY=... HEDERA_PROVIDER_ID=0.0.y
+python -m grandline_hedera.demo buy                       # agent pays the provider; books the cost
+python -m grandline_hedera.demo invoice req-1             # prints what an outside payer must send
+python -m grandline_hedera.demo fulfil req-1 <payer-tx>   # verifies the payment on the mirror node; books the revenue
+```
+
+**Limits.** Prices are fixed (0.5 HBAR per insight, 0.1 HBAR per input). The ledger is a JSON file, not yet on HCS. The signing client is tested only up to the point of the network call.
 
 ## Uniswap v4 integration
 
