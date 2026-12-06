@@ -82,15 +82,15 @@ export function NavChart({ series, labels, crewIds = [], actions = [], onInspect
             <text x={W - P.r + 8 + (P.r - 10) / 2} y={e.y + 5} textAnchor="middle" fontSize="14" fontWeight="700" className="num" fill="#15110D">{`${e.v > 0 ? "+" : ""}${e.v.toFixed(2)}%`}</text>
           </g>
         ))}
-        <text x={W - P.r} y={H - 2} textAnchor="end" fontSize="12" fill="#CFC4B2" letterSpacing="1">ROUND</text>
+        <text x={W - 4} y={H - P.b + 22} textAnchor="end" fontSize="12" fill="#CFC4B2" letterSpacing="1">ROUND</text>
       </svg>
       {marks.map(({ a, i, x, y }) => (
         <button key={a.actionId} type="button" className={`gl-marker gl-marker--${STAGE[a.stage].tone} gl-marker--${i ? "b" : "a"}`}
           style={{ left: `${x}%`, top: `${y}%` }} onClick={() => onInspect?.(a)}
           aria-label={`${labels[i]}, round ${a.round}: ${STAGE[a.stage].label}. Open transaction`} />))}
       </div>
-      {idle && <p className="mt-1 text-xs text-line">Showing rounds {x0}–{x1} of {maxRound}. Nothing moved after that.</p>}
-      <div className="mt-1 flex gap-5 text-sm">
+      {idle && <p className="mt-2 text-xs text-line">Showing rounds {x0}–{x1} of {maxRound}. Nothing moved after that.</p>}
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {labels.map((l, i) => (<span key={l + i} className="flex items-center gap-1"><i className="inline-block h-0.5 w-5" style={{ background: COLORS[i % 2] }} />{l}</span>))}
       </div>
     </div>
