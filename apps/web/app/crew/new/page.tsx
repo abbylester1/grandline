@@ -6,6 +6,7 @@ import { CrewLineup } from "@/components/Crew";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
+import { LoginHint } from "@/components/States";
 
 const EMBLEMS: { side: Side; value: string; label: string }[] = [
   { side: "A", value: "crew-a", label: "Red Tide" },
@@ -30,7 +31,7 @@ export default function NewCrew() {
       <p className="kicker">Crew creation</p>
       <h1 className="headline mt-1 text-6xl">Raise your colours</h1>
       <p className="mt-2 font-body text-muted-ink">Every crew sails with a Navigator, a Trader and a Riskmaster. Pick a strategy preset: your agents trade by its rules, no API key needed.</p>
-      {!auth.authenticated ? <button className="btn btn-primary mt-6" onClick={() => auth.login()}>Log in to build a crew</button> : (
+      {!auth.authenticated ? <><button className="btn btn-primary mt-6" onClick={() => auth.login()}>Log in to build a crew</button><LoginHint /></> : (
         <form onSubmit={submit} className="mt-6 grid gap-8 lg:grid-cols-[340px_1fr]">
           <div className="panel-manga h-fit space-y-5 p-5">
             <label className="block font-display text-xl tracking-wider">Crew name

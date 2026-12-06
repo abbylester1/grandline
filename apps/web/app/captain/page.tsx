@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CrewEmblem, Emblem, sideOf } from "@/components/Brand";
 import { api, fmtPct, short, type BattleSummary, type Leaderboard, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -27,6 +27,12 @@ export default function CaptainPage() {
       return { battle: b, crewName: crew.name, won: b.winner === crew.id, ret: lb?.result?.crews[crew.id]?.net_return_pct ?? null };
     }));
   }, 0, [me.data?.crews.map((c) => c.id).join(",")]);
+  // After a wallet connects, Privy needs a moment to put it in the identity token the API reads.
+  useEffect(() => {
+    if (!auth.wallet) return;
+    const t = setTimeout(() => void me.refresh(), 1500);
+    return () => clearTimeout(t);
+  }, [auth.wallet]);
   const [ens, setEns] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   async function link() {
@@ -83,12 +89,23 @@ export default function CaptainPage() {
         </section>
         <section aria-labelledby="ens" className="panel h-fit p-5">
           <h2 id="ens" className="headline text-3xl">ENS identity</h2>
-          <p className="mt-1 text-sm text-slate">The name must resolve to your wallet. Claims are checked live, never trusted.</p>
-          <div className="mt-3 flex gap-2">
-            <label className="sr-only" htmlFor="ens-name">ENS name</label>
-            <input id="ens-name" className="field num" placeholder="name.eth" value={ens} onChange={(e) => setEns(e.target.value)} />
-            <button className="btn btn-primary" onClick={link} disabled={!ens}>Link</button>
-          </div>
+          {m && !m.wallet_address ? (
+            <>
+              <p className="mt-1 text-sm text-slate">An ENS name must resolve to your wallet, so connect one first. Log out and in again to get a free wallet, or connect the one that owns your ENS name.</p>
+              {auth.linkWallet
+                ? <button className="btn btn-primary mt-3" onClick={auth.linkWallet}>Connect wallet</button>
+                : <p className="mt-3 text-sm text-slate">Wallet linking is available with a real login.</p>}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-slate">The name must resolve to your wallet. Claims are checked live, never trusted. A wallet we created for you owns no ENS name yet; connect the wallet that owns yours.</p>
+              <div className="mt-3 flex gap-2">
+                <label className="sr-only" htmlFor="ens-name">ENS name</label>
+                <input id="ens-name" className="field num" placeholder="name.eth" value={ens} onChange={(e) => setEns(e.target.value)} />
+                <button className="btn btn-primary" onClick={link} disabled={!ens}>Link</button>
+              </div>
+            </>
+          )}
           {msg && <p className="mt-2 text-sm" role="status">{msg}</p>}
         </section>
       </div>
