@@ -41,6 +41,7 @@ class CrewCreate(BaseModel):
 
 class BattleCreate(BaseModel):
     chain_id: int = 84532
+    deployment_key: str | None = None
     pool_id: str = Field(min_length=1)
     allowed_tokens: list[str] = ["WETH", "USDC"]
     starting_capital_usdc: int = Field(gt=0, le=1_000_000)
@@ -87,12 +88,26 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     app.state.clock = clock
     app.state.ens = ens
 
+    def deployment_rows() -> list[dict]:
+        return [
+            {"key": "base-sepolia", "chain_type": "ethereum", "chain_id": 84532,
+             "display_name": "Base Sepolia", "enabled": True,
+             "explorer_tx_base_url": os.environ.get("NEXT_PUBLIC_EXPLORER_TX_URL", "https://sepolia.basescan.org/tx/")},
+            {"key": "solana-devnet", "chain_type": "solana", "chain_id": os.environ.get("SOLANA_CLUSTER", "devnet"),
+             "display_name": "Solana Devnet", "enabled": bool(os.environ.get("SOLANA_RPC_URL")),
+             "explorer_tx_base_url": os.environ.get("SOLANA_EXPLORER_TX_URL", "https://explorer.solana.com/tx/")},
+        ]
+
     # ---------- helpers ----------
     def battle_or_404(s: Store, battle_id: int) -> dict:
         row = s.get(f"battle:{battle_id}")
         if not row:
             raise HTTPException(404, "battle not found")
         return row
+
+    @app.get("/deployments")
+    def list_deployments():
+        return {"deployments": deployment_rows()}
 
     def crew_or_404(s: Store, crew_id: str) -> dict:
         crew = s.get(f"crew:{crew_id}")
@@ -305,6 +320,14 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     def list_strategies():
         return [{"key": p.key, "label": p.label, "blurb": p.blurb} for p in PRESETS.values()]
 
+    @app.get("/workflows")
+    def list_workflows(deployment_key: str | None = None):
+        valid = {"base-sepolia", "solana-devnet"}
+        if deployment_key and deployment_key not in valid:
+            raise HTTPException(404, "deployment not found")
+        return [{"key": p.key, "label": p.label, "blurb": p.blurb, "version": "1",
+                 "deployment_keys": sorted(valid)} for p in PRESETS.values()]
+
     @app.post("/crews", status_code=201)
     def create_crew(body: CrewCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
         if body.strategy is not None and body.strategy not in PRESETS:
@@ -356,6 +379,10 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     # ---------- battles ----------
     @app.post("/battles", status_code=201)
     def create_battle(body: BattleCreate, s: Store = Depends(get_store), user: dict = Depends(current_user)):
+        deployment_key = body.deployment_key or ("base-sepolia" if body.chain_id == 84532 else None)
+        available = {d["key"]: d for d in deployment_rows()}
+        if deployment_key not in available or not available[deployment_key]["enabled"]:
+            raise HTTPException(422, "selected deployment is unavailable")
         qkey = f"lock:quota:{user['id']}"  # the count and the append are one step, so parallel requests cannot slip past the cap
         qtoken = s.acquire(qkey, 10)
         if not qtoken:
@@ -366,7 +393,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
             if len(open_now) >= MAX_OPEN_BATTLES:
                 raise HTTPException(429, f"you already have {MAX_OPEN_BATTLES} unfinished battles; finish one first")
             bid = s.incr("seq:battle")
-            row = {"id": bid, "creator_id": user["id"], "status": "CREATED", "chain_id": body.chain_id, "pool_id": body.pool_id,
+            row = {"id": bid, "creator_id": user["id"], "status": "CREATED", "deployment_key": deployment_key,
+                   "chain_id": body.chain_id, "pool_id": body.pool_id,
                    "starting_capital": str(body.starting_capital_usdc * UNIT), "start_time": None, "end_time": None,
                    "risk_configuration": body.model_dump(), "winner_crew_id": None, "result": None, "crews": []}
             s.set(f"battle:{bid}", row)
@@ -374,7 +402,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         finally:
             s.release(qkey, qtoken)
         s.rpush("battles", bid)
-        return {"id": bid, "status": row["status"]}
+        return {"id": bid, "status": row["status"], "deployment_key": deployment_key}
 
     @app.post("/battles/{battle_id}/crews")
     def register_crew(battle_id: int, body: RegisterCrew, s: Store = Depends(get_store), user: dict = Depends(current_user)):
@@ -491,7 +519,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
         cap = s.get(f"user:{c['captain_id']}")
         return {"id": c["id"], "name": c["crew_name"], "emblem": c["emblem"],
                 "captain": {"id": cap["id"], "display_name": cap["display_name"], "ens_name": cap["ens_name"],
-                            "wallet_address": cap["wallet_address"]}}
+                            "wallet_address": cap["wallet_address"], "wallet_chain_type": cap.get("wallet_chain_type")}}
 
     def execution_mode() -> str:
         # The arena's MOCK banner and SIMULATED poster stay on until trades really go through the chain.
@@ -593,6 +621,8 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     def link_ens(body: EnsClaim, s: Store = Depends(get_store), user: dict = Depends(current_user)):
         """Link an ENS name to the caller. It must resolve (live) to the caller's wallet; claims are never trusted."""
         reader = need_ens()
+        if user.get("wallet_chain_type") not in (None, "ethereum"):
+            raise HTTPException(400, "ENS linking requires an Ethereum wallet")
         if not user["wallet_address"]:
             raise HTTPException(400, "no wallet linked to this account")
         try:
@@ -641,7 +671,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
     @app.get("/me")
     def me(s: Store = Depends(get_store), user: dict = Depends(current_user)):
         crews = [s.get(f"crew:{cid}") for cid in s.lrange(f"captain_crews:{user['id']}")]
-        return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
+        return {"id": user["id"], "wallet_address": user["wallet_address"], "wallet_chain_type": user.get("wallet_chain_type"), "ens_name": user["ens_name"],
                 "display_name": user["display_name"], "avatar": user.get("avatar"),
                 "crews": [{"id": c["id"], "name": c["crew_name"], "emblem": c["emblem"]} for c in crews]}
 
@@ -661,7 +691,7 @@ def create_app(verifier: TokenVerifier, store: Store | None = None, factory: Eng
                 done.append(b)
         best = max((b["result"]["crews"][c]["net_return_pct"] for b in done for c in b["result"]["crews"] if c in ids),
                    default=None)
-        return {"id": user["id"], "wallet_address": user["wallet_address"], "ens_name": user["ens_name"],
+        return {"id": user["id"], "wallet_address": user["wallet_address"], "wallet_chain_type": user.get("wallet_chain_type"), "ens_name": user["ens_name"],
                 "display_name": user["display_name"], "avatar": user.get("avatar"),
                 "crews": [{"id": c["id"], "crew_name": c["crew_name"]} for c in crews],
                 "record": {"battles": len(done), "wins": sum(1 for b in done if b["winner_crew_id"] in ids),

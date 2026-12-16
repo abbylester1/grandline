@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CrewEmblem, sideOf } from "@/components/Brand";
-import { api, fmtUnits, type BattleSummary, type Me } from "@/lib/api";
+import { api, fmtUnits, type BattleSummary, type Deployment, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePoll } from "@/lib/hooks";
 import { fmtDur, friendly } from "@/lib/messages";
@@ -12,17 +12,19 @@ export default function Lobby() {
   const auth = useAuth();
   const router = useRouter();
   const list = usePoll(() => api<BattleSummary[]>("/battles"), 4000);
+  const deployments = usePoll(() => api<{ deployments: Deployment[] }>("/deployments"), 0, []);
   const me = usePoll(async () => (auth.authenticated ? api<Me>("/me", { headers: await auth.headers() }) : null), 0, [auth.authenticated]);
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState<Record<number, string>>({});
   const [joinWith, setJoinWith] = useState("");
-  const [f, setF] = useState({ capital: 10000, duration: 600, maxTrade: 2000, pool: "WETH/USDC-3000" });
+  const [f, setF] = useState({ deployment: "base-sepolia", capital: 10000, duration: 600, maxTrade: 2000, pool: "WETH/USDC-3000" });
 
   const crews = me.data?.crews ?? [];
   async function create() {
     setErr(null);
     try {
       const b = await api<{ id: number }>("/battles", { headers: await auth.headers(), body: {
+        deployment_key: f.deployment, chain_id: f.deployment === "solana-devnet" ? 0 : 84532,
         pool_id: f.pool, starting_capital_usdc: f.capital, duration_seconds: f.duration, max_trade_usdc: f.maxTrade } });
       const cid = joinWith || crews[0]?.id;  // the creator takes the first seat with their crew
       if (cid && joinWith !== "none") await api(`/battles/${b.id}/crews`, { headers: await auth.headers(), body: { crew_id: cid } }).catch(() => undefined);
@@ -51,7 +53,7 @@ export default function Lobby() {
                 {b.crew_details.length === 0 ? <span className="text-slate">Waiting for crews</span> : b.crew_details.map((c, i) => (
                   <span key={c.id} className="flex items-center gap-2">{i > 0 && <span className="headline gl-vs text-crimson" aria-hidden>VS</span>}
                     <CrewEmblem side={sideOf(c.emblem, i)} className="h-8 w-8" label={c.name} /><span className="truncate font-body">{c.name}</span></span>))}
-                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{fmtUnits(b.starting_capital, 0)} USDC each · {fmtDur(b.duration_seconds)}</div>
+                <div className="num w-full text-xs text-slate"><span className={`mr-2 border px-1 ${b.status === "ACTIVE" ? "border-crimson text-crimson" : "border-ink"}`}>{b.status}</span>{b.deployment_key ?? "base-sepolia"} · {fmtUnits(b.starting_capital, 0)} USDC each · {fmtDur(b.duration_seconds)}</div>
               </div>
               <Link href={b.status === "COMPLETED" ? `/bounty/${b.id}` : `/arena/${b.id}`} className="btn btn-ghost !py-1 text-sm">{b.status === "COMPLETED" ? "Result" : "Watch"}</Link>
               {b.status === "CREATED" && crews.length > 0 && (
@@ -81,6 +83,9 @@ export default function Lobby() {
         <h2 className="headline text-3xl">Create battle</h2>
         {!auth.authenticated ? <p className="mt-3 text-sm">Log in to create a battle.</p> : (
           <div className="mt-3 space-y-3 text-sm">
+            <label className="gl-label">Deployment<select className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f.deployment} onChange={(e) => setF({ ...f, deployment: e.target.value })}>
+              {(deployments.data?.deployments ?? []).filter((d) => d.enabled).map((d) => <option key={d.key} value={d.key}>{d.display_name}</option>)}
+            </select></label>
             {([["Starting capital (USDC)", "capital"], ["Duration (seconds)", "duration"], ["Max trade (USDC)", "maxTrade"]] as const).map(([l, k]) => (
               <label key={k} className="gl-label">{l}<input type="number" className="num mt-1 w-full border-2 border-ink bg-paper p-1" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} /></label>
             ))}

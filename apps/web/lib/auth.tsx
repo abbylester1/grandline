@@ -69,6 +69,9 @@ export function AuthProviders({ children }: { children: React.ReactNode }) {
       loginMessage: "Testnet only. No real funds.",
     },
     loginMethods: ["wallet", "email"], // existing wallet, or email
-    embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } }, // email users get a wallet automatically
+    embeddedWallets: {
+      ethereum: { createOnLogin: "users-without-wallets" },
+      solana: { createOnLogin: "users-without-wallets" },
+    }, // email users can get wallets for either supported chain
   }}><PrivyBridge>{children}</PrivyBridge></PrivyProvider>;
 }

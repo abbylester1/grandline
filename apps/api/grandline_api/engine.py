@@ -7,6 +7,8 @@ Real providers (LLM, market data, on-chain executor) will need the same pair; mo
 from __future__ import annotations
 
 import os
+import importlib
+import json
 from datetime import datetime
 from typing import Callable, Protocol
 
@@ -15,6 +17,7 @@ from grandline.graph import UNIT, CrewDeps, CrewRunner, initial_state
 from grandline.onchain import OnchainExecutor, OnchainQuotes
 from grandline.mocks import MockExecutor, MockLLM, MockMarketData, MockQuoteProvider
 from grandline.schemas import BattleRules
+from grandline.solana import JupiterHttpClient, SolanaRpcSubmitter, SolanaSimulationExecutor
 
 
 class EngineFactory(Protocol):
@@ -59,8 +62,26 @@ def engine_factory_from_env() -> MockEngineFactory:
         from grandline.providers import PoolPriceMarket
         market = lambda clock: PoolPriceMarket.from_env(clock)  # noqa: E731
     executor = None
+    if os.environ.get("SOLANA_EXECUTION") == "mock":
+        mints = json.loads(os.environ.get("SOLANA_TOKEN_MINTS", "{}"))
+
+        def executor(battle_id, crew_id):
+            return SolanaSimulationExecutor(set(mints) or {"USDC", "SOL"}, {"USDC": 0, "SOL": 0})
+
+    if os.environ.get("SOLANA_EXECUTION") == "jupiter":
+        required = ("SOLANA_RPC_URL", "SOLANA_WALLET_PUBLIC_KEY", "SOLANA_SIGNER_MODULE")
+        missing = [name for name in required if not os.environ.get(name)]
+        if missing:
+            raise RuntimeError(f"SOLANA_EXECUTION=jupiter requires: {', '.join(missing)}")
+        module_name, function_name = os.environ["SOLANA_SIGNER_MODULE"].split(":", 1)
+        signer = getattr(importlib.import_module(module_name), function_name)
+        mints = json.loads(os.environ.get("SOLANA_TOKEN_MINTS", "{}"))
+        submit = SolanaRpcSubmitter(os.environ["SOLANA_RPC_URL"], signer)
+
+        def executor(battle_id, crew_id):
+            return _solana_executor(submit, mints)
+
     if os.environ.get("GRANDLINE_EXECUTION") == "onchain":
-        import json
         from grandline.onchain import OnchainExecutor
         # Set by the admin after deploying one BattleExecutor per crew and creating the battle on-chain.
         crews = json.loads(os.environ["GRANDLINE_EXECUTORS"])  # {"<crew_id>": "0xExecutor"}
@@ -71,6 +92,13 @@ def engine_factory_from_env() -> MockEngineFactory:
                 raise RuntimeError(f"no BattleExecutor configured for crew {crew_id}")
             return OnchainExecutor.for_crew(crews[crew_id], battles.get(str(battle_id)))
     return MockEngineFactory(llm=llm, market=market, executor=executor)
+
+
+def _solana_executor(submit, mints):
+    from grandline.solana import SolanaExecutor
+    client = JupiterHttpClient(os.environ["SOLANA_WALLET_PUBLIC_KEY"], submit,
+                               api_key=os.environ.get("SOLANA_JUPITER_API_KEY"), token_mints=mints)
+    return SolanaExecutor(client, set(mints) or {"USDC", "SOL"})
 
 
 def _state(obj) -> dict | None:
